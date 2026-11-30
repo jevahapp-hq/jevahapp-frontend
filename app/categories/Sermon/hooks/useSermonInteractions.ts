@@ -109,7 +109,7 @@ export function useSermonInteractions({
           speakerAvatar: item.speakerAvatar,
           views: contentStats[key]?.views || item.views || 0,
           sheared: contentStats[key]?.sheared || item.sheared || 0,
-          favorite: result.totalLikes || item.favorite || 0,
+          favorite: item.favorite || 0,
           comment: contentStats[key]?.comment || item.comment || 0,
           saved: 1,
           imageUrl: item.imageUrl,

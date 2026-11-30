@@ -5,10 +5,10 @@ import {
   supportsFullScreenPlayer,
 } from "./audioSourcePolicy";
 
-test("hides the mini card for catalog music and feed audio", () => {
-  assert.equal(shouldHideMiniPlayerForTrack("copyright-free"), true);
-  assert.equal(shouldHideMiniPlayerForTrack("feed"), true);
-  assert.equal(shouldHideMiniPlayerForTrack("library"), true);
+test("keeps the small popup while music is playing", () => {
+  assert.equal(shouldHideMiniPlayerForTrack("copyright-free"), false);
+  assert.equal(shouldHideMiniPlayerForTrack("feed"), false);
+  assert.equal(shouldHideMiniPlayerForTrack("library"), false);
   assert.equal(supportsFullScreenPlayer("copyright-free"), true);
 });
 

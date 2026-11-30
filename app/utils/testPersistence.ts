@@ -47,7 +47,7 @@ export const testPersistenceBehavior = async () => {
     
   } catch (error) {
     console.error("❌ Persistence test failed:", error);
-    return { error: error.message };
+    return { error: error instanceof Error ? error.message : String(error) };
   }
 };
 

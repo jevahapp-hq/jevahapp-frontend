@@ -44,6 +44,7 @@ test("a long page starts with a short piece and still includes every paragraph",
   const chunks = pageChunks(paragraphs);
   assert.ok(chunks.length > 1);
   assert.equal(chunks[0].blockOffset, 0);
+  assert.ok(chunks[0].blocks.join(" ").length <= 280);
   assert.deepEqual(
     chunks.flatMap((chunk) => chunk.blocks),
     paragraphs

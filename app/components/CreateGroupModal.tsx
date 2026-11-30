@@ -198,8 +198,8 @@ export default function CreateGroupModal({
   };
 
   return (
-    <Modal visible={visible} transparent animationType="none" onRequestClose={handleClose}>
-      <TouchableWithoutFeedback onPress={handleClose}>
+    <Modal visible={visible} transparent animationType="none" onRequestClose={() => handleClose()}>
+      <TouchableWithoutFeedback onPress={() => handleClose()}>
         <View style={{ flex: 1, backgroundColor: "rgba(0,0,0,0.35)" }} />
       </TouchableWithoutFeedback>
 
@@ -233,7 +233,7 @@ export default function CreateGroupModal({
               <Text style={{ fontSize: 20, fontWeight: "bold", color: "#000", fontFamily: "PlusJakartaSans-Bold", flex: 1 }}>
                 {mode === "edit" ? "Edit Group" : "Create A Group"}
               </Text>
-              <TouchableOpacity onPress={handleClose} activeOpacity={0.7}>
+              <TouchableOpacity onPress={() => handleClose()} activeOpacity={0.7}>
                 <Ionicons name="close" size={24} color="#1D2939" />
               </TouchableOpacity>
             </View>

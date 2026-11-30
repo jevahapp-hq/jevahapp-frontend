@@ -38,6 +38,13 @@ import type { MediaItem } from "../types/media";
 const SCREEN_HEIGHT = Dimensions.get("window").height;
 const SCREEN_WIDTH = Dimensions.get("window").width;
 
+/** Older saved downloads stored the author as a user object. */
+function downloadAuthorName(author: unknown, fallback: string): string {
+  if (typeof author === "string") return author;
+  const user = author as { fullName?: string; firstName?: string } | null | undefined;
+  return user?.fullName || user?.firstName || fallback;
+}
+
 const profileImage = require("../../assets/images/user.png");
 const defaultAvatar = require("../../assets/images/image (5).png");
 
@@ -130,9 +137,7 @@ const DownloadCard: React.FC<DownloadCardProps> = ({ item, onOpen, onPreview }) 
           <Image source={profileImage} className="w-6 h-6 rounded-full" />
           <View className="flex-row items-center flex-wrap">
             <Text className="ml-2 text-[14px] font-jakarta-semibold text-[#344054]">
-              {typeof item.author === 'string' 
-                ? item.author 
-                : item.author?.fullName || item.author?.firstName || 'Unknown'}
+              {downloadAuthorName(item.author, "Unknown")}
             </Text>
             <View className="flex-row items-center mt-2">
               <View className="flex-row items-center">
@@ -229,9 +234,7 @@ const DownloadScreen: React.FC = () => {
 
     const query = searchQuery.toLowerCase();
     return downloads.filter((item) => {
-      const authorStr = typeof item.author === 'string' 
-        ? item.author 
-        : item.author?.fullName || item.author?.firstName || '';
+      const authorStr = downloadAuthorName(item.author, "");
       
       return (
         item.title.toLowerCase().includes(query) ||
@@ -281,7 +284,10 @@ const DownloadScreen: React.FC = () => {
           }
         },
         getDisplayName: (speaker, uploadedBy) =>
-          speaker || uploadedBy || d.author || "Unknown",
+          speaker ||
+          (typeof uploadedBy === "string" ? uploadedBy : "") ||
+          d.author ||
+          "Unknown",
         source: "Downloads",
         category: "videos",
       });
@@ -296,10 +302,8 @@ const DownloadScreen: React.FC = () => {
   };
 
   return (
-    <SafeAreaView className="flex-1 w-full bg-white">
-      <View className="px-4 mt-6">
-        <AuthHeader title="Downloads" />
-      </View>
+    <SafeAreaView className="flex-1 w-full bg-white" edges={["bottom"]}>
+      <AuthHeader title="Downloads" />
 
 
       <View className="flex-1 bg-[#F3F3F4] w-full ">

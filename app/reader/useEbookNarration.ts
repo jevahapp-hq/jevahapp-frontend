@@ -166,15 +166,17 @@ export function useEbookNarration({
           await ensurePlayingTrack(track, { queue: [track] });
         }
         const start = blockStartMs(marks, localBlock);
-        for (let attempt = 0; attempt < 10; attempt += 1) {
-          const duration =
-            getAudioPlaybackClock().duration ||
-            useGlobalAudioPlayerStore.getState().duration;
-          if (duration > 0) {
-            await useGlobalAudioPlayerStore.getState().seek(start);
-            break;
+        if (localBlock > 0 && start > 80) {
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            const duration =
+              getAudioPlaybackClock().duration ||
+              useGlobalAudioPlayerStore.getState().duration;
+            if (duration > 0) {
+              await useGlobalAudioPlayerStore.getState().seek(start);
+              break;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 200));
           }
-          await new Promise((resolve) => setTimeout(resolve, 200));
         }
         await useGlobalAudioPlayerStore.getState().setRate(rateRef.current);
         if (prefetchToken.current !== token || heldRef.current) {

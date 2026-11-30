@@ -238,7 +238,7 @@ export function useTextToSpeech(
         setIsPaused(false);
         callbacksRef.current.onError?.(error);
       },
-      onBoundary: (event) => {
+      onBoundary: (event: { charIndex?: number; charLength?: number }) => {
         if (!isMountedRef.current || event.charIndex === undefined) return;
         const textUpToNow = chunk.text.substring(0, event.charIndex);
         const wordsSpoken = textUpToNow.split(/\s+/).filter(Boolean).length;

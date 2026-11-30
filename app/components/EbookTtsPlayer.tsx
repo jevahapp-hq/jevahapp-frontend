@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import Slider from "@react-native-community/slider";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, TouchableOpacity, View, type ScrollViewInstance } from "react-native";
 import {
   EbookTtsVoicePreset,
   generateEbookTts,
@@ -28,6 +28,9 @@ type TtsSegment = {
   text: string;
 };
 
+// PHASE 2: ebook to audio conversion is disabled
+const EBOOK_TTS_GENERATION_ENABLED: boolean = false;
+
 export default function EbookTtsPlayer({
   ebookId,
   title = "Listen",
@@ -52,7 +55,7 @@ export default function EbookTtsPlayer({
   // Text sync highlighting (segments.v1)
   const [segments, setSegments] = useState<TtsSegment[]>([]);
   const [showTextPanel, setShowTextPanel] = useState(false);
-  const scrollRef = useRef<ScrollView | null>(null);
+  const scrollRef = useRef<ScrollViewInstance | null>(null);
   const segmentYRef = useRef<Record<string, number>>({});
 
   const progressPct = useMemo(() => {
@@ -83,7 +86,7 @@ export default function EbookTtsPlayer({
       // If not generated yet (common response: success=false + canGenerate=true),
       // auto-generate immediately when enabled.
       // if (autoGenerate && existing?.data?.canGenerate !== false) {
-      if (false) { // PHASE 2: Disabled - ebook to audio conversion
+      if (EBOOK_TTS_GENERATION_ENABLED) {
         setIsGenerating(true);
         const created = await generateEbookTts(ebookId, {
           voice: voicePreset,

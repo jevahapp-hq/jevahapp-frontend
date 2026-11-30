@@ -9,6 +9,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from "react-native";
 import { pickCommentImage } from "./commentImage";
 import {
@@ -89,7 +90,7 @@ export function CommentComposer({
   bottomPad,
   onTypingActivity,
 }: Props) {
-  const inputRef = useRef<TextInput>(null);
+  const inputRef = useRef<TextInputInstance>(null);
   const [text, setText] = useState(initialText || "");
   const [cursor, setCursor] = useState(0);
   const [emojiOpen, setEmojiOpen] = useState(false);

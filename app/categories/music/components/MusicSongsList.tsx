@@ -82,7 +82,7 @@ export function MusicSongsList({
           <View style={{ paddingVertical: 4 }}>
             <MusicCatalogSkeleton showDiscover={false} rows={2} />
           </View>
-        ) : null
+        ) : undefined
       }
     />
   );

@@ -64,7 +64,7 @@ export function useContentView({
     if (hasTrackedView) return;
     
     try {
-      await recordView(contentId, contentType, duration);
+      await recordView(contentId, contentType, { durationMs: duration * 1000 });
       setHasTrackedView(true);
     } catch (error) {
       console.error('Error tracking view:', error);

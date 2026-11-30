@@ -22,7 +22,9 @@ type Uploader =
 
 export type ModeratableItem = {
   moderationStatus?: string | null;
+  status?: string | null;
   uploadedBy?: Uploader;
+  uploaderId?: string | null;
   userId?: string | null;
   createdBy?: Uploader;
   ownerId?: string | null;

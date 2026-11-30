@@ -283,8 +283,8 @@ export default function EditProfileSlideOver({ visible, onClose }: EditProfileSl
     }
   };
 
-  const getIconForSetting = (key: string): string => {
-    const iconMap: Record<string, string> = {
+  const getIconForSetting = (key: string): keyof typeof Ionicons.glyphMap => {
+    const iconMap: Record<string, keyof typeof Ionicons.glyphMap> = {
       profileLock: 'lock-closed-outline',
       liveSettings: 'radio-outline',
       pushNotifications: 'notifications-outline',

@@ -9,6 +9,13 @@ import {
 import { assertAccountIdentity } from "./accountIdentity";
 import TokenUtils from "./tokenUtils";
 
+declare module "axios" {
+  interface InternalAxiosRequestConfig {
+    _retry?: boolean;
+    _skipInterceptor?: boolean;
+  }
+}
+
 export { API_BASE_URL, getApiBaseUrl };
 
 // Configure axios defaults for better timeout handling

@@ -1,5 +1,5 @@
 import { RefObject, useEffect, useRef, useState } from 'react';
-import { findNodeHandle, Platform, UIManager, View } from 'react-native';
+import { findNodeHandle, Platform, UIManager, type HostInstance } from 'react-native';
 
 interface UseViewportAwareOptions {
   threshold?: number; // 0-1, percentage of element that must be visible
@@ -14,7 +14,7 @@ interface UseViewportAwareOptions {
  * Falls back to timer-based lazy loading if measurement fails
  */
 export const useViewportAware = (
-  ref: RefObject<View>,
+  ref: RefObject<HostInstance | null>,
   options: UseViewportAwareOptions = {}
 ): boolean => {
   const {

@@ -1,6 +1,6 @@
 // CommunityScreen.tsx
 import { Ionicons } from "@expo/vector-icons";
-import { useState } from "react";
+import { memo, useState } from "react";
 import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import BottomNavOverlay from "../components/layout/BottomNavOverlay";
@@ -49,7 +49,7 @@ const features: Feature[] = [
   },
 ];
 
-export default function CommunityScreen({
+function CommunityScreen({
   embedded = false,
 }: {
   /** When true (Home keep-alive tab), hide nested BottomNav — parent owns chrome */
@@ -284,3 +284,5 @@ const styles = StyleSheet.create({
     letterSpacing: 0.3,
   },
 });
+
+export default memo(CommunityScreen);

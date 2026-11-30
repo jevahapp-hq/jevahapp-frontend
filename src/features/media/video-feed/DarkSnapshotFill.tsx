@@ -1,7 +1,7 @@
 import { BlurTargetView, BlurView } from "expo-blur";
 import { Image, type ImageSource } from "expo-image";
 import { useRef } from "react";
-import { Platform, StyleSheet, View, type StyleProp, type ViewStyle } from "react-native";
+import { Platform, StyleSheet, View, type StyleProp, type ViewStyle, type HostInstance } from "react-native";
 
 /**
  * The blurred copy behind a 9:16 frame. Android's image blur caps out, so the
@@ -15,7 +15,7 @@ export function DarkSnapshotFill({
   source: ImageSource;
   style?: StyleProp<ViewStyle>;
 }) {
-  const targetRef = useRef<View>(null);
+  const targetRef = useRef<HostInstance>(null);
   const image = (
     <Image
       source={source}

@@ -233,7 +233,7 @@ export default function ExploreGroupsScreen() {
       <SafeAreaView
         style={{ flex: 1, backgroundColor: "#FFFFFF", paddingTop: 20 }}
       >
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Header */}
         <View

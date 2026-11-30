@@ -98,11 +98,11 @@ export const useFastLogin = () => {
           }
         }
 
-        const { createdSessionId, setActive } = authResult;
+        const { createdSessionId, setActive } = authResult || {};
         if (!createdSessionId || !setActive) {
-          throw new Error(
-            "OAuth flow failed: No session ID or setActive function"
-          );
+          // The browser was closed before Google or Apple finished.
+          setIsLoading(false);
+          return;
         }
 
         await setActive({ session: createdSessionId });
@@ -141,6 +141,8 @@ export const useFastLogin = () => {
           userInfo
         );
         await authUtils.storeAuthData(backendAuthResult, userInfo);
+        const { clearPendingSignup } = await import("../utils/pendingSignup");
+        clearPendingSignup();
 
         const createdAt = backendAuthResult?.user?.createdAt;
         const { isNewAccount, markLoginTourPending, hasSeenLoginTour } =

@@ -34,6 +34,12 @@ import {
 } from "./uploadFlow/uploadSuccess";
 import { useSimulatedUploadProgress } from "./uploadFlow/useSimulatedUploadProgress";
 import { useUploadSocketProgress } from "./uploadFlow/useUploadSocketProgress";
+import {
+  beginBackgroundUpload,
+  endBackgroundUpload,
+  getBackgroundUploadProgress,
+  setBackgroundUploadProgress,
+} from "../../../../src/shared/upload/backgroundUploadIndicator";
 
 export function useUploadFlow(deps: UploadFlowDeps) {
   const {
@@ -60,16 +66,50 @@ export function useUploadFlow(deps: UploadFlowDeps) {
     null
   );
   const successNavigateRef = useRef<(() => void) | null>(null);
+  const mountedRef = useRef(true);
+  const backgroundedRef = useRef(false);
+  const inFlightRef = useRef(false);
 
-  const { startSimulated, stopSimulated } = useSimulatedUploadProgress(
-    setUploadState
-  );
+  const setUploadStateLive = (
+    value: Parameters<UploadFlowDeps["setUploadState"]>[0]
+  ) => {
+    if (backgroundedRef.current) {
+      const prev = {
+        status: "uploading" as const,
+        progress: getBackgroundUploadProgress(),
+        message: "",
+      };
+      const next = typeof value === "function" ? value(prev) : value;
+      if (typeof next?.progress === "number") {
+        setBackgroundUploadProgress(next.progress);
+      }
+      return;
+    }
+    if (!mountedRef.current) return;
+    setUploadState(value);
+  };
+
+  const reportResult = (
+    result: Parameters<UploadFlowDeps["setUploadResult"]>[0]
+  ) => {
+    if (backgroundedRef.current) {
+      if (result && result.kind !== "success") {
+        Alert.alert(result.title || "Couldn't post", result.message);
+      }
+      return;
+    }
+    if (!mountedRef.current) return;
+    setUploadResult(result);
+  };
+
+  const { startSimulated, stopSimulated } =
+    useSimulatedUploadProgress(setUploadStateLive);
   const abortRef = useRef<AbortController | null>(null);
   const failureSurfacedRef = useRef(false);
   const surfaceFailureRef = useRef<(message: string) => void>(() => {});
 
   const { connectSocket, cleanupSocket, isUsingRealTimeProgressRef } =
-    useUploadSocketProgress(setUploadState, stopSimulated, (message) => {
+    useUploadSocketProgress(setUploadStateLive, stopSimulated, (message) => {
       surfaceFailureRef.current(message);
     });
 
@@ -79,19 +119,27 @@ export function useUploadFlow(deps: UploadFlowDeps) {
     abortRef.current?.abort();
     stopSimulated();
     cleanupSocket();
-    setLoading(false);
-    setUploadState({ status: "idle", progress: 0, message: "" });
-    setUploadResult(buildErrorResult(message || "Please try again."));
+    if (mountedRef.current && !backgroundedRef.current) {
+      setLoading(false);
+      setUploadState({ status: "idle", progress: 0, message: "" });
+    }
+    reportResult(buildErrorResult(message || "Please try again."));
+    inFlightRef.current = false;
   };
 
   useEffect(() => {
+    mountedRef.current = true;
     void checkAuthenticationStatus();
+    return () => {
+      mountedRef.current = false;
+    };
   }, []);
 
   useEffect(() => {
     return () => {
-      cleanupSocket();
+      if (backgroundedRef.current) return;
       stopSimulated();
+      cleanupSocket();
       if (successNavigateTimeoutRef.current) {
         clearTimeout(successNavigateTimeoutRef.current);
         successNavigateTimeoutRef.current = null;
@@ -99,29 +147,60 @@ export function useUploadFlow(deps: UploadFlowDeps) {
     };
   }, [cleanupSocket, stopSimulated]);
 
+  const leaveToHome = () => {
+    if (backgroundedRef.current) return;
+    backgroundedRef.current = true;
+    if (mountedRef.current) {
+      setLoading(false);
+      setUploadState({ status: "idle", progress: 0, message: "" });
+      setUploadResult(null);
+    }
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.replace({
+        pathname: "/categories/HomeScreen",
+        params: { default: "Home" },
+      });
+    }
+  };
+
   const proceedWithUpload = async () => {
+    if (inFlightRef.current) return;
+    inFlightRef.current = true;
     let uploadId = "";
+    let navSpinner = false;
+    let posted = false;
     const completeAsPosted = async (uploaded: UploadedMediaPayload | null) => {
+      const onHome = backgroundedRef.current;
       if (!uploaded?._id) {
-        setLoading(false);
         cleanupSocket();
-        setUploadState({
-          status: "success",
-          progress: 100,
-          message: "Successfully posted",
+        void queryClient.invalidateQueries({ queryKey: ["all-content"] });
+        void queryClient.invalidateQueries({
+          queryKey: ["all-content-infinite"],
         });
-        setUploadResult({
+        void queryClient.invalidateQueries({ queryKey: ["default-content"] });
+        if (onHome) {
+          posted = true;
+          resetForm();
+          inFlightRef.current = false;
+          return;
+        }
+        if (mountedRef.current) {
+          setLoading(false);
+          setUploadState({
+            status: "success",
+            progress: 100,
+            message: "Successfully posted",
+          });
+        }
+        reportResult({
           kind: "success",
           title: "Successfully posted",
           message: "Your post is currently under review.",
           primaryLabel: "View All",
           secondaryLabel: "Stay here",
         });
-        void queryClient.invalidateQueries({ queryKey: ["all-content"] });
-        void queryClient.invalidateQueries({
-          queryKey: ["all-content-infinite"],
-        });
-        void queryClient.invalidateQueries({ queryKey: ["default-content"] });
         const navigateToFeed = () => {
           if (successNavigateTimeoutRef.current) {
             clearTimeout(successNavigateTimeoutRef.current);
@@ -139,14 +218,17 @@ export function useUploadFlow(deps: UploadFlowDeps) {
           clearTimeout(successNavigateTimeoutRef.current);
         }
         successNavigateTimeoutRef.current = setTimeout(navigateToFeed, 2800);
+        inFlightRef.current = false;
         return;
       }
 
-      setUploadState({
-        status: "success",
-        progress: 100,
-        message: "Successfully posted",
-      });
+      if (!onHome && mountedRef.current) {
+        setUploadState({
+          status: "success",
+          progress: 100,
+          message: "Successfully posted",
+        });
+      }
       cleanupSocket();
       const feedItem = await persistUploadedMedia({
         uploaded,
@@ -164,38 +246,38 @@ export function useUploadFlow(deps: UploadFlowDeps) {
         resetForm,
         setLoading,
         setUploadState,
-        setUploadResult,
+        setUploadResult: reportResult,
         successNavigateTimeoutRef,
+        alreadyOnHome: onHome,
         onReadyNavigate: (navigateToFeed) => {
           successNavigateRef.current = navigateToFeed;
         },
       });
+      posted = true;
+      inFlightRef.current = false;
     };
 
     try {
       failureSurfacedRef.current = false;
-      setLoading(true);
       setModerationError(null);
       setUploadResult(null);
-      setUploadState({
-        status: "verifying",
-        progress: 0,
-        message: "Analyzing content...",
-      });
 
       const auth = await ensureUploadAuthenticated(router);
       if (!auth.ok) {
+        inFlightRef.current = false;
         setLoading(false);
         return;
       }
 
       if (!file) {
+        inFlightRef.current = false;
         setLoading(false);
         return;
       }
 
       const sizeCheck = validateUploadFileSize(file, selectedType);
       if (!sizeCheck.ok) {
+        inFlightRef.current = false;
         setLoading(false);
         return;
       }
@@ -209,6 +291,11 @@ export function useUploadFlow(deps: UploadFlowDeps) {
       } catch {
         // no-op
       }
+
+      leaveToHome();
+      beginBackgroundUpload();
+      navSpinner = true;
+      startSimulated();
 
       const formData = await buildUploadPayload({
         file,
@@ -227,13 +314,6 @@ export function useUploadFlow(deps: UploadFlowDeps) {
       uploadId = createUploadId();
       await connectSocket(uploadId);
 
-      setUploadState({
-        status: "verifying",
-        progress: 10,
-        message: "Analyzing content... This may take 10-30 seconds.",
-      });
-      startSimulated();
-
       const res = await uploadMedia({
         formData,
         token: auth.token,
@@ -245,12 +325,12 @@ export function useUploadFlow(deps: UploadFlowDeps) {
       stopSimulated();
 
       if (failureSurfacedRef.current) {
-        setLoading(false);
+        inFlightRef.current = false;
         return;
       }
 
       if (!isUsingRealTimeProgressRef.current) {
-        setUploadState((prev) => ({
+        setUploadStateLive((prev) => ({
           ...prev,
           progress: 90,
           message: "Finalizing upload...",
@@ -271,7 +351,7 @@ export function useUploadFlow(deps: UploadFlowDeps) {
 
       if (!res.ok) {
         if (failureSurfacedRef.current) {
-          setLoading(false);
+          inFlightRef.current = false;
           return;
         }
         failureSurfacedRef.current = true;
@@ -282,8 +362,8 @@ export function useUploadFlow(deps: UploadFlowDeps) {
           rawText,
           uploadId,
           setModerationError,
-          setUploadResult,
-          setUploadState,
+          setUploadResult: reportResult,
+          setUploadState: setUploadStateLive,
           onLateSuccess: async (mediaId) => {
             await completeAsPosted(
               mediaId
@@ -299,7 +379,7 @@ export function useUploadFlow(deps: UploadFlowDeps) {
             );
           },
         });
-        setLoading(false);
+        inFlightRef.current = false;
         return;
       }
 
@@ -313,9 +393,9 @@ export function useUploadFlow(deps: UploadFlowDeps) {
         ? await reconcileUploadOutcome(uploadId)
         : { status: "unknown" as const };
       if (outcome.status === "failed") {
-        setLoading(false);
         cleanupSocket();
-        handleUploadParseFailure(setUploadResult);
+        handleUploadParseFailure(reportResult);
+        inFlightRef.current = false;
         return;
       }
       await completeAsPosted(
@@ -332,7 +412,7 @@ export function useUploadFlow(deps: UploadFlowDeps) {
       );
     } catch (error) {
       if (failureSurfacedRef.current) {
-        setLoading(false);
+        inFlightRef.current = false;
         return;
       }
       stopSimulated();
@@ -360,9 +440,11 @@ export function useUploadFlow(deps: UploadFlowDeps) {
         }
       }
       cleanupSocket();
-      setLoading(false);
-      setUploadState({ status: "error", progress: 0, message: "" });
-      setUploadResult(buildErrorResult(mapUploadNetworkError(error)));
+      setUploadStateLive({ status: "error", progress: 0, message: "" });
+      reportResult(buildErrorResult(mapUploadNetworkError(error)));
+      inFlightRef.current = false;
+    } finally {
+      if (navSpinner) endBackgroundUpload(posted);
     }
   };
 

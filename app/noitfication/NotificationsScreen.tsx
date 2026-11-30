@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useFocusEffect, useRouter } from "expo-router";
-import { openContentVisibleNotification } from "@/shared/notifications/openContentVisibleNotification";
+import { openNotificationReferencedMedia } from "@/shared/notifications/openContentVisibleNotification";
 import { useCallback, useState } from "react";
 import {
     ActivityIndicator,
@@ -71,14 +71,9 @@ export default function NotificationsScreen() {
   const handleNotificationPress = useCallback(
     async (notification: any) => {
       if (!isNotificationRead(notification)) {
-        try {
-          await markAsRead(notification._id || notification.id);
-        } catch {
-          Alert.alert("Error", "Couldn't update this notification. Please try again.");
-          return;
-        }
+        void markAsRead(notification._id || notification.id).catch(() => {});
       }
-      await openContentVisibleNotification(notification, router);
+      await openNotificationReferencedMedia(notification, router);
     },
     [markAsRead, router]
   );
@@ -169,12 +164,21 @@ export default function NotificationsScreen() {
 
           {/* Content Preview if available */}
           {notification.metadata?.contentTitle && !notification.metadata?.thumbnailUrl && (
-            <Text className="font-jakarta-semibold text-[#1D2939] text-[13px]" numberOfLines={1}>
-              {notification.metadata.contentTitle}
-            </Text>
+            <TouchableOpacity
+              onPress={() => handleNotificationPress(notification)}
+              activeOpacity={0.7}
+            >
+              <Text className="font-jakarta-semibold text-[#1D2939] text-[13px]" numberOfLines={1}>
+                {notification.metadata.contentTitle}
+              </Text>
+            </TouchableOpacity>
           )}
           {notification.metadata?.thumbnailUrl && (
-            <View className="mt-2 flex-row items-center bg-[#F9FAFB] rounded-lg p-2 border border-[#E4E7EC]">
+            <TouchableOpacity
+              onPress={() => handleNotificationPress(notification)}
+              activeOpacity={0.7}
+              className="mt-2 flex-row items-center bg-[#F9FAFB] rounded-lg p-2 border border-[#E4E7EC]"
+            >
               <Image
                 source={{ uri: notification.metadata.thumbnailUrl }}
                 className="w-12 h-12 rounded-md"
@@ -196,7 +200,7 @@ export default function NotificationsScreen() {
                   {notification.metadata.contentType || "media"}
                 </Text>
               </View>
-            </View>
+            </TouchableOpacity>
           )}
 
           {/* Action Button */}
@@ -234,10 +238,8 @@ export default function NotificationsScreen() {
 
   if (loading && notifications.length === 0) {
     return (
-      <SafeAreaView className="flex-1 bg-white">
-        <View className="px-4">
-          <AuthHeader title="Notifications" />
-        </View>
+      <SafeAreaView className="flex-1 bg-white" edges={["bottom"]}>
+        <AuthHeader title="Notifications" />
         <View className="flex-1 justify-center items-center">
           <ActivityIndicator size="large" color="#256E63" />
           <Text className="mt-4 text-gray-600">Loading notifications...</Text>
@@ -258,10 +260,10 @@ export default function NotificationsScreen() {
         : [];
 
   return (
-    <SafeAreaView className="flex-1 bg-white">
+    <SafeAreaView className="flex-1 bg-white" edges={["bottom"]}>
       {/* Header */}
+      <AuthHeader title="Notifications" />
       <View className="px-4">
-        <AuthHeader title="Notifications" />
         {unreadCount > 0 && (
           <TouchableOpacity
             onPress={handleMarkAllAsRead}

@@ -30,6 +30,7 @@ export type User = {
   firstName?: string;
   lastName?: string;
   email?: string;
+  fullName?: string;
   avatar?: string | null;
   avatarUpload?: string | null;
   avatarUpdatedAt?: number | null;
@@ -89,7 +90,7 @@ export const useUserProfile = () => {
     refetch: refetchQuery,
   } = useQuery({
     queryKey: ["user-profile", initialUser?.id || initialUser?._id || "session"],
-    queryFn: async () => {
+    queryFn: async (): Promise<User> => {
       const userData = await apiClient.getUserProfile();
 
       if (!userData || !userData.user) {

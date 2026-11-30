@@ -13,6 +13,7 @@ import {
   TouchableOpacity,
   View
 } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { BibleBook, BibleChapter } from "../../services/bibleApiService";
 
 interface BibleFloatingNavProps {
@@ -43,6 +44,7 @@ const BibleFloatingNav = forwardRef<BibleFloatingNavRef, BibleFloatingNavProps>(
   canNavigateNext,
   onScreenTap,
 }, ref) => {
+  const insets = useSafeAreaInsets();
   const [showChapterPicker, setShowChapterPicker] = useState(false);
   const [isHidden, setIsHidden] = useState(false);
   const slideX = useRef(new Animated.Value(0)).current;
@@ -219,7 +221,7 @@ const BibleFloatingNav = forwardRef<BibleFloatingNavRef, BibleFloatingNavProps>(
       );
 
     return (
-      <View style={styles.outerRow}>
+      <View style={[styles.outerRow, { bottom: Math.max(insets.bottom, 8) + 16 }]}>
         <View>
           {!isHidden ? (
             <Pressable

@@ -336,7 +336,7 @@ class BibleApiService extends BaseService {
   async getVerseRange(reference: string): Promise<VerseRangeResponse> {
     try {
       const encodedReference = encodeURIComponent(reference);
-      const response = await this.makeRequest<VerseRangeResponse>(
+      const response = await this.makeRequest<BibleVerse[]>(
         this.translationQuery(`/api/bible/verses/range/${encodedReference}`)
       );
 
@@ -384,16 +384,18 @@ class BibleApiService extends BaseService {
       ...(options?.offset && { offset: options.offset.toString() }),
     });
 
-    const response = await this.makeRequest<SearchResult>(
+    const response = await this.makeRequest<BibleVerse[]>(
       this.translationQuery(`/api/bible/search?${params}`)
     );
 
     // Map response data to SearchResult format
+    const verses = Array.isArray(response.data) ? response.data : [];
+    const total = response.count || verses.length;
     return {
-      verses: Array.isArray(response.data) ? response.data : [],
-      total: response.total || response.data.length || 0,
+      verses,
+      total,
       hasMore: options?.offset
-        ? (response.total || 0) > options.offset + (options.limit || 50)
+        ? total > options.offset + (options.limit || 50)
         : false,
       query,
       limit: options?.limit,
@@ -423,7 +425,7 @@ class BibleApiService extends BaseService {
         ...(options?.testament && { testament: options.testament }),
       });
 
-      const response = await this.makeRequest<AdvancedSearchResult>(
+      const response = await this.makeRequest<AdvancedSearchVerse[]>(
         this.translationQuery(`/api/bible/search/advanced?${params}`)
       );
 

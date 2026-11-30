@@ -351,8 +351,6 @@ const ReelsView = () => {
     <ErrorBoundary>
       <StatusBar
         barStyle="light-content"
-        backgroundColor="transparent"
-        translucent
       />
       <View style={styles.screen} onLayout={onScreenLayout}>
       {viewport && cellHeight > 0 ? (

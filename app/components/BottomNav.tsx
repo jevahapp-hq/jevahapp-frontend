@@ -16,12 +16,10 @@ import {
 } from "../../src/shared/layout/bottomChromeGate";
 import {
   getBottomNavHeight,
-  getFabSize,
-  getIconSize,
-  getResponsiveShadow,
   getResponsiveSpacing,
   JAKARTA,
 } from "../../utils/responsive";
+import { getFabOuterSize } from "../../src/shared/layout/bottomChromeLayout";
 import { useGlobalAudioPlayerStore } from "@/store/useGlobalAudioPlayerStore";
 import { useGlobalVideoStore } from "@/store/useGlobalVideoStore";
 import { useMediaStore } from "@/store/useUploadStore";
@@ -139,11 +137,8 @@ export default function BottomNav({
     [selectedTab, setSelectedTab]
   );
 
-  const tabPadV = getResponsiveSpacing(6, 8, 10, 12);
-  const fabSlotWidth =
-    getFabSize().size +
-    getResponsiveSpacing(2, 3, 4, 5) * 2 +
-    getResponsiveSpacing(16, 20, 24, 28);
+  const tabPadH = getResponsiveSpacing(4, 6, 8, 10);
+  const fabSlotWidth = getFabOuterSize() + 12;
 
   const renderTab = (tab: string) => {
     const { outline, filled, label } = tabConfig[tab];
@@ -159,16 +154,16 @@ export default function BottomNav({
             flex: 1,
             alignItems: "center",
             justifyContent: "center",
-            paddingHorizontal: 0,
-            paddingVertical: tabPadV,
-            minHeight: 48,
+            paddingHorizontal: tabPadH,
+            paddingVertical: 4,
+            minHeight: 44,
             opacity: pressed ? 0.85 : 1,
           })}
         >
           <View style={{ alignItems: "center", justifyContent: "center" }}>
             <Ionicons
               name={isActive ? filled : outline}
-              size={getIconSize("medium")}
+              size={22}
               color={color}
             />
           </View>
@@ -176,22 +171,24 @@ export default function BottomNav({
             style={{
               alignItems: "center",
               justifyContent: "center",
-              alignSelf: "stretch",
               marginTop: 2,
             }}
           >
             <Text
+              allowFontScaling={false}
+              adjustsFontSizeToFit
+              minimumFontScale={0.7}
+              numberOfLines={1}
               style={{
-                fontFamily: JAKARTA.bold,
+                alignSelf: "stretch",
+                fontFamily: isActive ? JAKARTA.semibold : JAKARTA.medium,
                 fontSize: 11,
                 lineHeight: 14,
                 color,
                 textAlign: "center",
                 width: "100%",
+                includeFontPadding: false,
               }}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.8}
             >
               {label}
             </Text>
@@ -228,10 +225,9 @@ export default function BottomNav({
         paddingHorizontal: getResponsiveSpacing(8, 12, 16, 20),
         backgroundColor: "white",
         borderTopWidth: StyleSheet.hairlineWidth,
-        borderTopColor: "#D0D5DD",
+        borderTopColor: "#EAECF0",
         flexDirection: "row",
         alignItems: "stretch",
-        ...getResponsiveShadow(),
         zIndex: 10,
       }}
     >

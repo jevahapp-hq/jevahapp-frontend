@@ -5,6 +5,10 @@ import React, { Suspense, useCallback, useEffect, useRef, useState } from "react
 import AppLaunchScreen from "./components/AppLaunchScreen";
 import { appMmkv } from "../src/shared/cache/mmkvStorage";
 import {
+  clearPendingSignup,
+  loadPendingSignup,
+} from "./utils/pendingSignup";
+import {
   hasBackendSession,
   hasBackendSessionSync,
 } from "./utils/sessionAuth";
@@ -44,6 +48,7 @@ function BootSpinner() {
 export default function Welcome() {
   // Instant path — paint Home on the same tick as mount when possible.
   if (hasOnboardingSeenSync() && hasBackendSessionSync()) {
+    clearPendingSignup();
     return <Redirect href="/categories/HomeScreen" />;
   }
 
@@ -115,6 +120,7 @@ function WelcomeAsyncGate() {
   useEffect(() => {
     if (!onboardingReady || redirected) return;
     if (skipIntro && hasSession) {
+      clearPendingSignup();
       setRedirected(true);
       router.replace("/categories/HomeScreen");
     }
@@ -131,12 +137,13 @@ function WelcomeAsyncGate() {
   // and open Home. Only then show the login form.
   useEffect(() => {
     if (!onboardingReady || !sessionChecked || redirected) return;
-    if (!skipIntro) return;
     if (hasSession) return;
-    if (!authLoaded) return;
 
     let cancelled = false;
     void (async () => {
+      // Clerk may still be finishing a Google/Apple return. Let that win
+      // before we reopen an unfinished email verification.
+      if (!authLoaded) return;
       if (isSignedInRef.current) {
         try {
           const restored = await restoreBackendSessionFromClerk(
@@ -145,6 +152,7 @@ function WelcomeAsyncGate() {
           );
           if (cancelled) return;
           if (restored) {
+            clearPendingSignup();
             setHasSession(true);
             setRedirected(true);
             router.replace("/categories/HomeScreen");
@@ -155,6 +163,14 @@ function WelcomeAsyncGate() {
         }
       }
       if (cancelled) return;
+      const pending = await loadPendingSignup();
+      if (cancelled) return;
+      if (pending?.email) {
+        setRedirected(true);
+        router.replace("/auth/codeVerification");
+        return;
+      }
+      if (!skipIntro) return;
       setRedirected(true);
       router.replace("/auth/login");
     })();

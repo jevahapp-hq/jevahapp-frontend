@@ -26,9 +26,9 @@ function fabLift(): number {
   return getResponsiveSpacing(40, 44, 48, 52);
 }
 
-/** Padding inside the white FAB wrapper, applied on every side. */
+/** White ring around the green plus, applied on every side. */
 function fabWrapperPadding(): number {
-  return getResponsiveSpacing(2, 3, 4, 5);
+  return 6;
 }
 
 /** `bottom` for the circular FAB wrapper in the bottom nav. */

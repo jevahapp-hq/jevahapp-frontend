@@ -11,6 +11,7 @@ import {
     getResponsiveSpacing,
     getTouchTargetSize,
 } from "../../utils/responsive";
+import { ReelCommentIcon } from "../../icons/reelRailIcons";
 import { InstantPressable } from "../InstantPressable";
 
 // Re-export types for convenience
@@ -28,6 +29,7 @@ export const CommentIcon: React.FC<CommentIconProps> = ({
   style,
   useAnimatedButton: _useAnimatedButton = true,
   compact = false,
+  glyph = "bubble",
 }) => {
   const handlePress = () => {
     triggerHapticFeedback();
@@ -92,7 +94,11 @@ export const CommentIcon: React.FC<CommentIconProps> = ({
       accessibilityLabel="Open comments"
       {...buttonProps}
     >
-      <Ionicons name="chatbubble-outline" size={iconSize} color={color} />
+      {glyph === "reel" ? (
+        <ReelCommentIcon size={iconSize} color={color} />
+      ) : (
+        <Ionicons name="chatbubble-outline" size={iconSize} color={color} />
+      )}
       {showCount && (() => {
         const displayCount = count !== undefined ? count : comments.length;
         if (displayCount > 0) {

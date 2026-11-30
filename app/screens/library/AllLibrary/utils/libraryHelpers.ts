@@ -3,6 +3,8 @@
  * Extracted from AllLibrary.tsx for better modularity
  */
 
+import type { Ionicons } from "@expo/vector-icons";
+
 /**
  * Map LibraryScreen category to API contentType format
  */
@@ -109,7 +111,9 @@ export const getEffectiveContentType = (item: any): string => {
 /**
  * Get content type icon name (Ionicons)
  */
-export const getContentTypeIcon = (contentType: string): string => {
+export const getContentTypeIcon = (
+  contentType: string
+): keyof typeof Ionicons.glyphMap => {
   const type = contentType?.toLowerCase() || "";
   switch (type) {
     case "videos":

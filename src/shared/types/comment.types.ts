@@ -29,6 +29,8 @@ export interface CommentIconProps {
   useAnimatedButton?: boolean;
   /** Tight padding for dense feed footers */
   compact?: boolean;
+  /** Reel bubble with three dots. Feed footers opt in; other screens keep the outline bubble. */
+  glyph?: "bubble" | "reel";
 }
 
 export interface CommentData {

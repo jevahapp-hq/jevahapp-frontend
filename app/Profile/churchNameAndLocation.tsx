@@ -139,7 +139,9 @@ function ChurchNameAndLocation() {
         if (!res.ok || cancelled) return;
         const data = await res.json();
         if (!Array.isArray(data?.features) || cancelled) return;
-        const mapboxItems = churchesNearUser(
+        const mapboxItems = churchesNearUser<
+          Suggestion & { center?: [number, number] | null }
+        >(
           data.features
             .map((f: any) => ({
               id: String(f.id || ""),
@@ -370,7 +372,7 @@ function ChurchNameAndLocation() {
                     <Text className="text-center text-[#1D2939] text-base font-semibold mt-6">
                       No church found
                     </Text>
-                  ) : null
+                  ) : undefined
                 }
                 contentContainerStyle={{ paddingBottom: 100 }}
               />

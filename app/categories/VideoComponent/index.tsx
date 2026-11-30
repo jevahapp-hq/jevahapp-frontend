@@ -5,7 +5,7 @@
 
 import { useFocusEffect } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, Text, View, type ScrollViewInstance } from "react-native";
 import VideoCard from "../../../src/features/media/components/VideoCard";
 import { VideoCardSkeleton } from "../../../src/shared/components/Skeleton";
 import type { MediaItem } from "../../../src/shared/types";
@@ -51,7 +51,7 @@ export default function VideoComponent() {
   const comments = EMPTY_COMMENTS;
   const { showCommentModal } = useCommentModal();
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const videoRefs = useRef<Record<string, any>>({});
   const videoLayoutsRef = useRef<Record<string, { y: number; height: number }>>({});
   const lastScrollYRef = useRef<number>(0);

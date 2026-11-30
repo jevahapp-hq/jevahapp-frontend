@@ -39,6 +39,54 @@ export function contentVisibleMediaId(notification: {
   return id.startsWith(CLIENT_PREFIX) ? id.slice(CLIENT_PREFIX.length) : "";
 }
 
+const MEDIA_NOTIFICATION_TYPES = new Set([
+  "like",
+  "comment",
+  "share",
+  "mention",
+  "download",
+  "bookmark",
+  "content_approved",
+  "live_stream",
+  "live",
+  "public_activity",
+]);
+
+/** Media id a notification points at, when the row is about a post. */
+export function referencedNotificationMediaId(notification: {
+  _id?: string;
+  id?: string;
+  type?: string;
+  relatedId?: string;
+  contentId?: string;
+  metadata?: {
+    mediaId?: string;
+    contentId?: string;
+    contentTitle?: string;
+    thumbnailUrl?: string;
+    contentType?: string;
+  };
+} | null | undefined): string {
+  if (!notification) return "";
+  if (isContentVisibleNotification(notification)) {
+    const approved = contentVisibleMediaId(notification);
+    if (approved) return approved;
+  }
+  const meta = notification.metadata || {};
+  const explicit = String(
+    meta.mediaId || meta.contentId || notification.contentId || ""
+  ).trim();
+  if (explicit) return explicit;
+  const related = String(notification.relatedId || "").trim();
+  if (!related) return "";
+  const type = String(notification.type || "").toLowerCase();
+  const mentionsMedia = Boolean(
+    meta.contentTitle || meta.thumbnailUrl || meta.contentType
+  );
+  if (MEDIA_NOTIFICATION_TYPES.has(type) || mentionsMedia) return related;
+  return "";
+}
+
 export function isJevahAdminNotification(notification: {
   _id?: string;
   id?: string;

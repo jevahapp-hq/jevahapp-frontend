@@ -39,7 +39,7 @@ function LaunchMark() {
       source={require("../../assets/images/splash-logo.png")}
       style={styles.mark}
       resizeMode="contain"
-      accessibilityLabel="jevah-app"
+      accessibilityLabel="Jevah"
     />
   );
 }

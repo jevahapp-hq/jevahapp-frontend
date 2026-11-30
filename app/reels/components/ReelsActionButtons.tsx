@@ -1,5 +1,9 @@
-import { Feather, Ionicons, MaterialIcons } from "@expo/vector-icons";
 import React, { memo, useMemo } from "react";
+import {
+  ReelBookmarkIcon,
+  ReelCommentIcon,
+  ReelShareIcon,
+} from "../../../src/shared/icons/reelRailIcons";
 import { Text, View } from "react-native";
 import { useContentSaveState } from "../../../src/shared/hooks/useContentSaveState";
 import { InstantPressable } from "../../../src/shared/components/InstantPressable";
@@ -52,9 +56,6 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
   onSave,
   onShare,
   getResponsiveSpacing,
-  getResponsiveSize,
-  getResponsiveFontSize,
-  getTouchTargetSize,
   triggerHapticFeedback,
 }: ReelsActionButtonsProps) {
   const likeDisplayCount = useMemo(() => {
@@ -92,6 +93,17 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
     return videoStats[videoKey]?.sheared || video.sheared || 0;
   }, [videoStats, videoKey, video.sheared]);
 
+  const iconSize = 34;
+  const countStyle = {
+    fontSize: 13,
+    color: "#FFFFFF",
+    marginTop: 4,
+    fontFamily: "PlusJakartaSans-SemiBold",
+    textShadowColor: "rgba(0, 0, 0, 0.45)",
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 2,
+  } as const;
+
   return (
     <View
       style={{
@@ -100,7 +112,7 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
         top: screenHeight * 0.3,
         flexDirection: "column",
         alignItems: "center",
-        gap: getResponsiveSpacing(8, 10, 12),
+        gap: 16,
         zIndex: 60,
         elevation: 60,
       }}
@@ -109,10 +121,12 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
         liked={activeIsLiked}
         likeCount={likeDisplayCount}
         onPress={onLike}
-        size={getResponsiveSize(28, 32, 36)}
+        size={iconSize}
+        glyph="stroke"
         idleColor="#FFFFFF"
         likedColor="#FF2D55"
         countColor="#FFFFFF"
+        countFontSize={13}
         layout="vertical"
       />
 
@@ -122,32 +136,17 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
           triggerHapticFeedback();
           onComment(videoKey);
         }}
+        hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
         style={{
           alignItems: "center",
           justifyContent: "center",
-          padding: getResponsiveSpacing(8, 10, 12),
-          minWidth: getTouchTargetSize(),
-          minHeight: getTouchTargetSize(),
+          minWidth: 44,
         }}
         accessibilityLabel="Add comment to this video"
         accessibilityRole="button"
       >
-        <Ionicons
-          name="chatbubble-outline"
-          size={getResponsiveSize(28, 32, 36)}
-          color="white"
-        />
-        <Text
-          style={{
-            fontSize: getResponsiveFontSize(9, 10, 11),
-            color: "#FFFFFF",
-            marginTop: getResponsiveSpacing(2, 4, 5),
-            fontFamily: "PlusJakartaSans-SemiBold",
-            textShadowColor: "rgba(0, 0, 0, 0.5)",
-            textShadowOffset: { width: 0, height: 1 },
-            textShadowRadius: 2,
-          }}
-        >
+        <ReelCommentIcon size={iconSize} color="#FFFFFF" />
+        <Text style={countStyle}>
           {formatCount(commentDisplayCount)}
         </Text>
       </InstantPressable>
@@ -158,33 +157,22 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
           triggerHapticFeedback();
           onSave(videoKey);
         }}
+        hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
         style={{
           alignItems: "center",
           justifyContent: "center",
-          padding: getResponsiveSpacing(8, 10, 12),
-          minWidth: getTouchTargetSize(),
-          minHeight: getTouchTargetSize(),
+          minWidth: 44,
         }}
         accessibilityLabel={`${isSaved ? "Remove from" : "Save to"} library`}
         accessibilityRole="button"
       >
-        <MaterialIcons
-          name={isSaved ? "bookmark" : "bookmark-border"}
-          size={getResponsiveSize(28, 32, 36)}
+        <ReelBookmarkIcon
+          size={iconSize}
           color={isSaved ? "#FEA74E" : "#FFFFFF"}
+          filled={isSaved}
         />
         {saveDisplayCount > 0 && (
-          <Text
-            style={{
-              fontSize: getResponsiveFontSize(9, 10, 11),
-              color: "#FFFFFF",
-              marginTop: getResponsiveSpacing(2, 4, 5),
-              fontFamily: "PlusJakartaSans-SemiBold",
-              textShadowColor: "rgba(0, 0, 0, 0.5)",
-              textShadowOffset: { width: 0, height: 1 },
-              textShadowRadius: 2,
-            }}
-          >
+          <Text style={countStyle}>
             {formatCount(saveDisplayCount)}
           </Text>
         )}
@@ -196,29 +184,18 @@ export const ReelsActionButtons = memo(function ReelsActionButtons({
           triggerHapticFeedback();
           onShare(videoKey);
         }}
+        hitSlop={{ top: 6, bottom: 6, left: 8, right: 8 }}
         style={{
           alignItems: "center",
           justifyContent: "center",
-          padding: getResponsiveSpacing(8, 10, 12),
-          minWidth: getTouchTargetSize(),
-          minHeight: getTouchTargetSize(),
+          minWidth: 44,
         }}
         accessibilityLabel="Share this video"
         accessibilityRole="button"
       >
-        <Feather name="send" size={getResponsiveSize(28, 32, 36)} color="white" />
+        <ReelShareIcon size={iconSize + 6} color="#FFFFFF" />
         {shareDisplayCount > 0 && (
-          <Text
-            style={{
-              fontSize: getResponsiveFontSize(9, 10, 11),
-              color: "#FFFFFF",
-              marginTop: getResponsiveSpacing(2, 4, 5),
-              fontFamily: "PlusJakartaSans-SemiBold",
-              textShadowColor: "rgba(0, 0, 0, 0.5)",
-              textShadowOffset: { width: 0, height: 1 },
-              textShadowRadius: 2,
-            }}
-          >
+          <Text style={countStyle}>
             {formatCount(shareDisplayCount)}
           </Text>
         )}

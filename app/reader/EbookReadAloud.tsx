@@ -121,7 +121,7 @@ export default function EbookReadAloud({
     const timer = setTimeout(() => {
       autoPlayedRef.current = true;
       void playFromBlockRef.current(0);
-    }, 400);
+    }, 0);
     return () => clearTimeout(timer);
   }, [blocks.length, chapterNumber, chapters, requestedStart, status]);
 
@@ -281,12 +281,10 @@ export default function EbookReadAloud({
         ]}
         showsVerticalScrollIndicator={false}
         onScrollToIndexFailed={(info) => {
-          setTimeout(() => {
-            flatListRef.current?.scrollToIndex({
-              index: info.index,
-              animated: false,
-            });
-          }, 100);
+          flatListRef.current?.scrollToOffset({
+            offset: Math.max(0, info.averageItemLength * info.index),
+            animated: false,
+          });
         }}
         ListHeaderComponent={
           <View style={styles.chapterHeader}>
@@ -768,8 +766,6 @@ const styles = StyleSheet.create({
     left: 12,
     right: 12,
     bottom: 8,
-    zIndex: 30,
-    elevation: 30,
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",

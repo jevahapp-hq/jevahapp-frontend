@@ -151,7 +151,7 @@ export default function ForumScreen() {
       style={[styles.container, { transform: [{ translateX: slideAnim }] }]}
     >
       <SafeAreaView style={{ flex: 1, paddingTop: 20 }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FCFCFD" />
+        <StatusBar barStyle="dark-content" />
 
         <ForumHeader onBack={handleBackToCommunity} />
 
@@ -180,7 +180,7 @@ export default function ForumScreen() {
                 <View style={styles.footerLoader}>
                   <ListRowSkeleton />
                 </View>
-              ) : null
+              ) : undefined
             }
             contentContainerStyle={{ paddingBottom: 100 }}
             ListHeaderComponent={
@@ -191,7 +191,7 @@ export default function ForumScreen() {
                   onChangeText={setNewPostText}
                   onSubmit={handleStartConversation}
                 />
-              ) : null
+              ) : undefined
             }
             renderItem={({ item }) => (
               <ForumPostCard

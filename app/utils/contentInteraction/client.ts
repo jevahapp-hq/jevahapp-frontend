@@ -7,7 +7,7 @@ import { devLog, devWarn } from "./logging";
 export type ContentInteractionClient = {
   baseURL: string;
   isValidObjectId: (id?: string) => boolean;
-  getAuthHeaders: () => Promise<HeadersInit>;
+  getAuthHeaders: () => Promise<Record<string, string>>;
   getCurrentUserId: () => Promise<string>;
   mapContentTypeToBackend: (contentType: string) => string;
 };
@@ -19,7 +19,7 @@ export function createClient(): ContentInteractionClient {
     return typeof id === "string" && /^[a-f\d]{24}$/i.test(id);
   };
 
-  const getAuthHeaders = async (): Promise<HeadersInit> => {
+  const getAuthHeaders = async (): Promise<Record<string, string>> => {
     try {
       const TokenUtils = (await import("../tokenUtils")).default;
       const token = await TokenUtils.getAuthToken();

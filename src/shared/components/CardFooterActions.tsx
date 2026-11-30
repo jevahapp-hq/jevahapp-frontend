@@ -2,8 +2,12 @@
  * Engagement icons on one line — tight, even gaps; leaves room for trailing ⋮.
  */
 import React from "react";
-import { Feather, Ionicons, MaterialIcons } from "@expo/vector-icons";
+import { MaterialIcons } from "@expo/vector-icons";
 import { StyleSheet, Text, View } from "react-native";
+import {
+  ReelBookmarkIcon,
+  ReelShareIcon,
+} from "../icons/reelRailIcons";
 import { AnimatedButton } from "./AnimatedButton";
 import { CommentIcon } from "./CommentIcon";
 import { InstantPressable } from "./InstantPressable";
@@ -69,6 +73,7 @@ function CardFooterActions({
           likeCount={likeCount}
           onPress={onLike}
           size={24}
+          glyph="stroke"
           idleColor={IDLE}
           likedColor={likeColor || LIKED}
           countColor={IDLE}
@@ -87,6 +92,7 @@ function CardFooterActions({
           onPress={onComment}
           useAnimatedButton={false}
           compact
+          glyph="reel"
         />
       </View>
 
@@ -111,10 +117,10 @@ function CardFooterActions({
             accessibilityRole="button"
             accessibilityLabel={saved ? "Unsave" : "Save"}
           >
-            <Ionicons
-              name={saved ? "bookmark" : "bookmark-outline"}
+            <ReelBookmarkIcon
               size={22}
               color={saved ? SAVED : IDLE}
+              filled={saved}
             />
             {saveCount > 0 ? (
               <Text style={styles.count}>{formatCount(saveCount)}</Text>
@@ -129,7 +135,7 @@ function CardFooterActions({
           hitSlop={{ top: 8, bottom: 8, left: 4, right: 4 }}
           style={styles.shareBtn}
         >
-          <Feather name="send" size={22} color={IDLE} />
+          <ReelShareIcon size={28} color={IDLE} />
         </AnimatedButton>
       </View>
     </View>

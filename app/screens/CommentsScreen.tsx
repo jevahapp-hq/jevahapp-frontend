@@ -282,7 +282,7 @@ const CommentsScreen = () => {
               <View style={styles.loadingFooter}>
                 <ActivityIndicator size="small" color="#666" />
               </View>
-            ) : null
+            ) : undefined
           }
         />
 

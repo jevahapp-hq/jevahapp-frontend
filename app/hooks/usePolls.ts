@@ -307,6 +307,10 @@ export function usePollDetails(pollId: string) {
       if (!poll || poll.userVoted || !poll.isActive) {
         return null;
       }
+      const optionIndex = poll.options.findIndex((option) => option._id === optionId);
+      if (optionIndex < 0) {
+        return null;
+      }
 
       // Optimistic update
       const optimisticPoll: Poll = {
@@ -325,7 +329,7 @@ export function usePollDetails(pollId: string) {
       try {
         setLoading(true);
         setError(null);
-        const response = await communityAPI.voteOnPoll(pollId, optionId);
+        const response = await communityAPI.voteOnPoll(pollId, optionIndex);
         if (response.success && response.data) {
           // Update with actual server response (includes percentages)
           setPoll(response.data);

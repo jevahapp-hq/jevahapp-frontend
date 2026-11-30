@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Dimensions, Platform, PixelRatio } from 'react-native';
+import { Dimensions, Platform, PixelRatio, type ScaledSize } from 'react-native';
 import { PerformanceOptimizer } from '../utils/performanceOptimization';
 
 // Enhanced responsive hook with performance optimization
@@ -22,7 +22,7 @@ export const useResponsiveOptimized = () => {
   // Device capability detection
   const isLowEndDevice = dimensions.width < 375 || dimensions.height < 667;
   const isHighEndDevice = dimensions.width >= 414 && dimensions.height >= 896;
-  const isOldDevice = Platform.Version < 26;
+  const isOldDevice = Platform.OS === 'android' && Number(Platform.Version) < 26;
   const isHighDensity = pixelRatio >= 3;
   const isLowDensity = pixelRatio <= 1.5;
 
@@ -240,7 +240,7 @@ export const useResponsiveOptimized = () => {
 
   // Handle dimension changes
   useEffect(() => {
-    const subscription = Dimensions.addEventListener('change', ({ window }) => {
+    const subscription = Dimensions.addEventListener('change', ({ window }: { window: ScaledSize }) => {
       setDimensions(window);
       setPixelRatio(PixelRatio.get());
     });

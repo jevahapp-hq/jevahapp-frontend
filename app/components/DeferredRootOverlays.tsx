@@ -20,6 +20,7 @@ import CommentModalV2 from "./CommentModalV2";
 import CopyrightFreeSongOverlayHost from "./CopyrightFreeSongOverlayHost";
 import ErrorBoundary from "./ErrorBoundary";
 import RootCreateFab from "./RootCreateFab";
+import UploadSuccessPopup from "./UploadSuccessPopup";
 import ServerUnavailableModalWrapper from "./ServerUnavailableModalWrapper";
 
 export default function DeferredRootOverlays() {
@@ -44,6 +45,7 @@ export default function DeferredRootOverlays() {
   return (
     <>
       <AuthGlassToastHost />
+      <UploadSuccessPopup />
       <CommentModalV2 />
       <ErrorBoundary fallback={null}>
       {playerRequested || ready ? <CopyrightFreeSongOverlayHost /> : null}

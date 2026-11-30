@@ -15,7 +15,6 @@ interface BibleVerseSelectorProps {
   bookName: string;
   chapterNumber: number;
   onVerseSelect: (verseNumber: number, verses: BibleVerse[]) => void;
-  onBack?: () => void;
   selectedVerseNumber?: number | null;
 }
 
@@ -23,7 +22,6 @@ export default function BibleVerseSelector({
   bookName,
   chapterNumber,
   onVerseSelect,
-  onBack,
   selectedVerseNumber,
 }: BibleVerseSelectorProps) {
   const [verses, setVerses] = useState<BibleVerse[]>([]);
@@ -120,15 +118,6 @@ export default function BibleVerseSelector({
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        {onBack && (
-          <TouchableOpacity
-            onPress={onBack}
-            style={styles.headerBackButton}
-            activeOpacity={0.7}
-          >
-            <Ionicons name="arrow-back" size={20} color="#256E63" />
-          </TouchableOpacity>
-        )}
         <View>
           <Text style={styles.headerTitle}>
             {bookName} {chapterNumber}
@@ -198,9 +187,6 @@ const styles = StyleSheet.create({
     borderBottomWidth: 1,
     borderBottomColor: "#E5E7EB",
     gap: 12,
-  },
-  headerBackButton: {
-    padding: 2,
   },
   headerTitle: {
     fontSize: 18,

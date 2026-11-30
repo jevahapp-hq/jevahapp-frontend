@@ -39,7 +39,7 @@ export const createScrollPauseHandler = (
     const scrollY = contentOffset.y;
     
     // Get screen height
-    let viewportHeight = screenHeight;
+    let viewportHeight: number = screenHeight || 0;
     if (!viewportHeight) {
       const { Dimensions } = require('react-native');
       viewportHeight = Dimensions.get('window').height;

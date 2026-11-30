@@ -20,8 +20,9 @@ export interface UserData {
   id?: string;
   firstName?: string;
   lastName?: string;
-  avatar?: string;
-  avatarUpload?: string;
+  avatar?: string | null;
+  avatarUpload?: string | null;
+  bio?: string | null;
   email?: string;
   section?: string;
   role?: string;

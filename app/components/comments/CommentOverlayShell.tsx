@@ -97,7 +97,7 @@ export function CommentOverlayShell({
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 1200,
     elevation: 1200,
   },
@@ -106,7 +106,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   wrap: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     paddingHorizontal: 14,
   },
   wrapBottom: {

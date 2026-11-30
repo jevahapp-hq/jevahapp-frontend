@@ -101,7 +101,7 @@ export default function CreateGroupScreen() {
   return (
     <Animated.View style={[{ flex: 1 }, { transform: [{ translateX: slideAnim }] }]}>
       <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Header */}
         <View style={{ flexDirection: "row", alignItems: "center", paddingHorizontal: 20, paddingTop: 10, paddingBottom: 10 }}>

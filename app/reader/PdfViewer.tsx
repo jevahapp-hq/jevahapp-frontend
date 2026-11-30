@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import * as FileSystem from "expo-file-system/legacy";
 import { useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
-import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Component, lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { ActivityIndicator, Keyboard, Platform, StatusBar, Text, TextInput, TouchableOpacity, View } from "react-native";
 import { NativeViewGestureHandler, TapGestureHandler } from "react-native-gesture-handler";
 import { SafeAreaView } from "react-native-safe-area-context";
@@ -24,7 +24,92 @@ import { usePdfChapterExtraction } from "./hooks/usePdfChapterExtraction";
 import { rememberHomeFeedCategory } from "../../src/shared/media/homeFeedCategory";
 import { pageFromScrollPosition, pdfPageCountFromSnippet } from "./pdfPageFromTap";
 
-const EbookReadAloud = lazy(() => import("./EbookReadAloud"));
+function delay(ms: number) {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
+/** Android drops a lazy bundle when Metro is still compiling it. Retry those. */
+function loadWithRetry<T>(loader: () => Promise<T>, attempts = 20): Promise<T> {
+  return loader().catch((error: unknown) => {
+    const name = error instanceof Error ? error.name : "";
+    const message = error instanceof Error ? error.message : "";
+    const retryable =
+      name === "LoadBundleFromServerRequestError" ||
+      name === "LoadBundleFromServerError" ||
+      /could not load bundle/i.test(message);
+    if (!retryable || attempts <= 1) throw error;
+    return delay(2000).then(() => loadWithRetry(loader, attempts - 1));
+  });
+}
+
+let readAloudBundle: Promise<typeof import("./EbookReadAloud")> | null = null;
+let extractorBundle: Promise<typeof import("./pdfText/PdfJsExtractorWebView")> | null = null;
+
+function loadReadAloudBundle() {
+  if (!readAloudBundle) {
+    readAloudBundle = loadWithRetry(() => import("./EbookReadAloud")).catch((error) => {
+      readAloudBundle = null;
+      throw error;
+    });
+  }
+  return readAloudBundle;
+}
+
+function loadExtractorBundle() {
+  if (!extractorBundle) {
+    extractorBundle = loadWithRetry(() => import("./pdfText/PdfJsExtractorWebView")).catch(
+      (error) => {
+        extractorBundle = null;
+        throw error;
+      }
+    );
+  }
+  return extractorBundle;
+}
+
+class ListenLoadBoundary extends Component<
+  { children: ReactNode; fallback: ReactNode },
+  { failed: boolean }
+> {
+  state = { failed: false };
+
+  static getDerivedStateFromError() {
+    return { failed: true };
+  }
+
+  render() {
+    return this.state.failed ? this.props.fallback : this.props.children;
+  }
+}
+
+function ListenLoadFallback({ onRetry }: { onRetry: () => void }) {
+  return (
+    <View style={{ flex: 1, alignItems: "center", justifyContent: "center", paddingHorizontal: 24 }}>
+      <Text
+        style={{
+          textAlign: "center",
+          color: "#3B3B3B",
+          fontFamily: "PlusJakartaSans-Medium",
+          fontSize: 15,
+        }}
+      >
+        Listen could not open. Keep this phone on the same Wi-Fi as your computer, then try again.
+      </Text>
+      <TouchableOpacity
+        onPress={onRetry}
+        style={{
+          marginTop: 16,
+          backgroundColor: "#256E63",
+          borderRadius: 8,
+          paddingHorizontal: 20,
+          paddingVertical: 10,
+        }}
+      >
+        <Text style={{ color: "#fff", fontFamily: "PlusJakartaSans-SemiBold" }}>Try again</Text>
+      </TouchableOpacity>
+    </View>
+  );
+}
 
 /**
  * Runs inside the PDF viewer. Google's viewer draws each page as an image
@@ -215,7 +300,6 @@ const PDF_PAGE_TAP_SCRIPT = `
 })();
 true;
 `;
-const PdfJsExtractorWebView = lazy(() => import("./pdfText/PdfJsExtractorWebView"));
 
 // Decode URL-encoded text (like the %20 for spaces, %E2%80%99 for special chars)
 const decodeText = (text: string) => {
@@ -291,6 +375,19 @@ export default function PdfViewer() {
     });
   }, [from, homeCategory, router]);
 
+  // Warm the listen bundle while the PDF is open so Android is not waiting on Metro at tap time.
+  useEffect(() => {
+    let stopped = false;
+    loadReadAloudBundle()
+      .then(() => (stopped ? null : loadExtractorBundle()))
+      .catch((error) => {
+        console.warn("Listen bundle did not load yet", error);
+      });
+    return () => {
+      stopped = true;
+    };
+  }, []);
+
   // Log received params for debugging
   useEffect(() => {
     console.log("📖 PdfViewer received params:", {
@@ -317,22 +414,6 @@ export default function PdfViewer() {
     perfMeasure(PERF.EBOOK_FIRST_PAGE, "ebook.first_page.start");
   }, []);
 
-  // On Android, set fallbackUri immediately when URL is available
-  useEffect(() => {
-    if (Platform.OS === "android" && url && !fallbackUri && !localUri) {
-      const trimmedUrl = String(url).trim();
-      const isValidUrl = /^(https?|file):\/\//.test(trimmedUrl);
-
-      if (isValidUrl && !trimmedUrl.startsWith("file://") && !trimmedUrl.startsWith(FileSystem.documentDirectory || "")) {
-        const docsUri = `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(trimmedUrl)}`;
-        console.log("🤖 Android: Setting Google Docs viewer immediately from useEffect");
-        setFallbackUri(docsUri);
-        setLoading(false);
-        setErrorText(null);
-      }
-    }
-  }, [url, fallbackUri, localUri]);
-
   // On Android, start with loading false and prepare fallback immediately
   const [loading, setLoading] = useState(Platform.OS !== "android");
   const [progress, setProgress] = useState(0);
@@ -351,9 +432,39 @@ export default function PdfViewer() {
     return null;
   });
   const [errorText, setErrorText] = useState<string | null>(null);
+
+  // On Android, set fallbackUri immediately when URL is available
+  useEffect(() => {
+    if (Platform.OS === "android" && url && !fallbackUri && !localUri) {
+      const trimmedUrl = String(url).trim();
+      const isValidUrl = /^(https?|file):\/\//.test(trimmedUrl);
+
+      if (isValidUrl && !trimmedUrl.startsWith("file://") && !trimmedUrl.startsWith(FileSystem.documentDirectory || "")) {
+        const docsUri = `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(trimmedUrl)}`;
+        console.log("🤖 Android: Setting Google Docs viewer immediately from useEffect");
+        setFallbackUri(docsUri);
+        setLoading(false);
+        setErrorText(null);
+      }
+    }
+  }, [url, fallbackUri, localUri]);
+
   const [totalPages, setTotalPages] = useState<number>(0);
   const [currentViewingPage, setCurrentViewingPage] = useState<number>(1);
   const [listenMode, setListenMode] = useState(false);
+  const [listenLoadKey, setListenLoadKey] = useState(0);
+  const listenModules = useMemo(
+    () => ({
+      ReadAloud: lazy(loadReadAloudBundle),
+      Extractor: lazy(loadExtractorBundle),
+    }),
+    [listenLoadKey]
+  );
+  const retryListenLoad = useCallback(() => {
+    readAloudBundle = null;
+    extractorBundle = null;
+    setListenLoadKey((key) => key + 1);
+  }, []);
   const [listenStartPage, setListenStartPage] = useState(1);
   const [audioStartPage, setAudioStartPage] = useState<number | null>(null);
   const [pageInput, setPageInput] = useState("1");
@@ -361,7 +472,7 @@ export default function PdfViewer() {
   const currentViewingPageRef = useRef(1);
   const totalPagesRef = useRef(0);
   const pageInputFocusedRef = useRef(false);
-  const webViewRef = useRef<WebView>(null);
+  const webViewRef = useRef<WebView<{}>>(null);
   const doubleTapRef = useRef<any>(null);
   const nativeScrollRef = useRef<any>(null);
   const scrollMetricsRef = useRef({ y: 0, height: 0, viewH: 0, viewW: 0 });
@@ -373,7 +484,7 @@ export default function PdfViewer() {
   const {
     status: extractionStatus,
     error: extractionError,
-    pdfBase64,
+    pdfFileUri,
     chapters,
     extractedPages,
     totalPages: extractedTotalPages,
@@ -449,7 +560,7 @@ export default function PdfViewer() {
   }, []);
 
   const onNativePageTap = useCallback(
-    (event?: { nativeEvent?: { x?: number; y?: number } }) => {
+    (event?: { nativeEvent?: Record<string, unknown> }) => {
       const y = Number(event?.nativeEvent?.y);
       const x = Number(event?.nativeEvent?.x);
       if (!webPageReportsRef.current && Number.isFinite(y)) {
@@ -593,15 +704,17 @@ export default function PdfViewer() {
     }
     Keyboard.dismiss();
     const typed = parseTypedPage();
-    const start = typed ?? audioStartPage;
-    if (!start) {
-      setShowDoubleTapHint(true);
-      return;
-    }
+    const start = typed ?? audioStartPage ?? currentViewingPage ?? 1;
     markAudioStartPage(start);
     setListenStartPage(start);
     setListenMode(true);
-  }, [listenMode, parseTypedPage, audioStartPage, markAudioStartPage]);
+  }, [
+    listenMode,
+    parseTypedPage,
+    audioStartPage,
+    currentViewingPage,
+    markAudioStartPage,
+  ]);
 
   useEffect(() => {
     setMiniPlayerSuppression("ebook-listen", listenMode);
@@ -722,7 +835,7 @@ export default function PdfViewer() {
         await ensureDir();
 
         // Use cached file if available
-        const info = await FileSystem.getInfoAsync(cachePath, { size: true });
+        const info = await FileSystem.getInfoAsync(cachePath);
         if (info.exists && (info.size || 0) > 1000) {
           console.log("✅ Using cached PDF:", cachePath);
           clearTimeout(timeoutId);
@@ -790,7 +903,7 @@ export default function PdfViewer() {
     <View style={{ flex: 1, backgroundColor: "#fff" }}>
       {/* White header with back button, title and page indicator */}
       <SafeAreaView style={{ backgroundColor: "#fff" }} edges={["top"]}>
-        <StatusBar barStyle="dark-content" backgroundColor="transparent" translucent={true} />
+        <StatusBar barStyle="dark-content" />
         <View
           style={{
             flexDirection: "row",
@@ -885,25 +998,39 @@ export default function PdfViewer() {
       </SafeAreaView>
       {/* Render PDF Viewer */}
       {listenMode ? (
-        <Suspense
-          fallback={
-            <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-              <ActivityIndicator size="large" color="#256E63" />
-            </View>
-          }
+        <ListenLoadBoundary
+          key={listenLoadKey}
+          fallback={<ListenLoadFallback onRetry={retryListenLoad} />}
         >
-          <EbookReadAloud
-            title={title ? decodeText(title) : undefined}
-            chapters={chapters}
-            totalPages={extractedTotalPages || totalPages}
-            extractedPages={extractedPages}
-            status={extractionStatus}
-            error={extractionError}
-            onRetry={retryExtraction}
-            onChapterChange={setCurrentViewingPage}
-            startChapterNumber={listenStartPage}
-          />
-        </Suspense>
+          <Suspense
+            fallback={
+              <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
+                <ActivityIndicator size="large" color="#256E63" />
+                <Text
+                  style={{
+                    marginTop: 12,
+                    color: "#667085",
+                    fontFamily: "PlusJakartaSans-Medium",
+                  }}
+                >
+                  Opening listen…
+                </Text>
+              </View>
+            }
+          >
+            <listenModules.ReadAloud
+              title={title ? decodeText(title) : undefined}
+              chapters={chapters}
+              totalPages={extractedTotalPages || totalPages}
+              extractedPages={extractedPages}
+              status={extractionStatus}
+              error={extractionError}
+              onRetry={retryExtraction}
+              onChapterChange={setCurrentViewingPage}
+              startChapterNumber={listenStartPage}
+            />
+          </Suspense>
+        </ListenLoadBoundary>
       ) : (
         <View style={{ flex: 1 }}>
             <View
@@ -1041,7 +1168,7 @@ export default function PdfViewer() {
       {Platform.OS === "android" && url ? (
         // Android: Always use Google Docs viewer directly
         <View style={{ flex: 1 }}>
-          <WebView
+          <WebView<{}>
             style={{ flex: 1, backgroundColor: "#fff" }}
             source={{
               uri: fallbackUri || `https://docs.google.com/gview?embedded=1&url=${encodeURIComponent(String(url).trim())}`
@@ -1054,7 +1181,6 @@ export default function PdfViewer() {
             mixedContentMode="always"
             allowsInlineMediaPlayback={true}
             mediaPlaybackRequiresUserAction={false}
-            androidHardwareAccelerationDisabled={false}
             androidLayerType="hardware"
             cacheEnabled={true}
             cacheMode="LOAD_DEFAULT"
@@ -1206,7 +1332,7 @@ export default function PdfViewer() {
         <View style={{ flex: 1 }}>
           {/* PDF Viewer - iOS or fallback */}
           {Platform.OS === "ios" && localUri ? (
-            <WebView
+            <WebView<{}>
               ref={webViewRef}
               style={{ flex: 1, backgroundColor: "#fff" }}
               source={{ uri: localUri }}
@@ -1502,7 +1628,7 @@ export default function PdfViewer() {
               }}
             />
           ) : fallbackUri ? (
-            <WebView
+            <WebView<{}>
               ref={webViewRef}
               style={{ flex: 1, backgroundColor: "#fff" }}
               source={{ uri: fallbackUri }}
@@ -1518,7 +1644,6 @@ export default function PdfViewer() {
               mixedContentMode="always"
               allowsInlineMediaPlayback={true}
               mediaPlaybackRequiresUserAction={false}
-              androidHardwareAccelerationDisabled={false}
               androidLayerType="hardware"
               cacheEnabled={true}
               cacheMode="LOAD_DEFAULT"
@@ -1775,13 +1900,15 @@ export default function PdfViewer() {
       )}
 
       {listenMode ? (
-        <Suspense fallback={null}>
-          <PdfJsExtractorWebView
-            enabled
-            pdfBase64={pdfBase64}
-            onMessage={handleExtractorMessage}
-          />
-        </Suspense>
+        <ListenLoadBoundary key={`extract-${listenLoadKey}`} fallback={null}>
+          <Suspense fallback={null}>
+            <listenModules.Extractor
+              enabled
+              pdfFileUri={pdfFileUri}
+              onMessage={handleExtractorMessage}
+            />
+          </Suspense>
+        </ListenLoadBoundary>
       ) : null}
     </View>
   );

@@ -18,7 +18,7 @@ export const isWeb = Platform.OS === 'web';
 // Enhanced device capability detection
 export const isLowEndDevice = screenWidth < 375 || screenHeight < 667; // iPhone SE or smaller
 export const isHighEndDevice = screenWidth >= 414 && screenHeight >= 896; // iPhone 11 Pro Max or larger
-export const isOldDevice = Platform.Version < 26; // Android API level 26 or lower
+export const isOldDevice = Platform.OS === 'android' && Number(Platform.Version) < 26; // Android API level 26 or lower
 
 // Status bar and safe area handling
 export const statusBarHeight = StatusBar.currentHeight || 0;

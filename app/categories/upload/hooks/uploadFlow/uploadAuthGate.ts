@@ -1,5 +1,5 @@
 import { Alert } from "react-native";
-import type { Router } from "expo-router";
+import type { ImperativeRouter } from "expo-router";
 import {
   logUserDataStatus,
   validateUserForUpload,
@@ -7,7 +7,7 @@ import {
 import { checkAuthenticationStatus } from "../../utils";
 
 export async function ensureUploadAuthenticated(
-  router: Router
+  router: ImperativeRouter
 ): Promise<{ ok: true; token: string; user: Record<string, unknown> } | { ok: false }> {
   const authStatus = await checkAuthenticationStatus();
 

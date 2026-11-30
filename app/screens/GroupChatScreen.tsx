@@ -298,7 +298,7 @@ export default function GroupChatScreen() {
       style={[{ flex: 1 }, { transform: [{ translateX: slideAnim }] }]}
     >
       <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Header */}
         <View

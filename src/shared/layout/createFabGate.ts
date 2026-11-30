@@ -1,39 +1,28 @@
 /**
- * The Create (+) button is the Upload / Go Live sheet. It stays off the
- * ebook feed and the reader, where those actions do not apply.
+ * The Create (+) button belongs on the four main nav pages
+ * (Home, Community, Library, and Bible — including the E-books chip)
+ * and on Reels. Readers and any other route hide it.
  */
-const listeners = new Set<() => void>();
-let ebookFeedActive = false;
 
-function emit(): void {
-  listeners.forEach((fn) => {
-    try {
-      fn();
-    } catch {
-      // no-op
-    }
-  });
+const MAIN_NAV_PATHS = [
+  "/categories/homescreen",
+  "/screens/communityscreen",
+  "/screens/library/libraryscreen",
+  "/screens/biblescreen",
+  "/reels/reelsviewscroll",
+];
+
+function normalizePath(path: string): string {
+  return (path || "").toLowerCase().split("?")[0].replace(/\/+$/, "");
 }
 
-export function setEbookFeedActive(next: boolean): void {
-  if (ebookFeedActive === next) return;
-  ebookFeedActive = next;
-  emit();
-}
-
-export function isEbookFeedActive(): boolean {
-  return ebookFeedActive;
-}
-
-export function subscribeEbookFeed(fn: () => void): () => void {
-  listeners.add(fn);
-  return () => {
-    listeners.delete(fn);
-  };
+export function isMainNavPath(path: string): boolean {
+  const value = normalizePath(path);
+  return MAIN_NAV_PATHS.some((main) => value === main);
 }
 
 export function isEbookReaderPath(path: string): boolean {
-  const value = path.toLowerCase();
+  const value = normalizePath(path);
   return (
     value.includes("/reader/pdfviewer") ||
     value.includes("/reader/ebookreadaloud") ||

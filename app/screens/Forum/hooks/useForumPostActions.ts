@@ -22,7 +22,7 @@ type LikePostFn = (
   likesCount: number
 ) => Promise<any>;
 
-type RefreshPostsFn = () => Promise<any>;
+type RefreshPostsFn = () => void | Promise<unknown>;
 
 type UseForumPostActionsArgs = {
   selectedForumId: string | null;

@@ -8,16 +8,16 @@ import {
   FEED_PAGE_SIZE,
   FEED_STALE_MS,
 } from "../config/feedCachePolicy";
-import type { ContentFilter, MediaItem } from "../types";
+import type { ContentFilter, ContentType, MediaItem } from "../types";
 import { transformApiResponseToMediaItem } from "../utils";
 import { normalizeListContentType } from "./fetchAllContentPage";
 import { syncMediaStatsToInteractionStore } from "./syncMediaStats";
 
 const EMPTY_MEDIA_LIST: MediaItem[] = [];
 
-function apiDefaultContentType(contentType?: string): string | undefined {
+function apiDefaultContentType(contentType?: string): ContentType | undefined {
   const n = normalizeListContentType(contentType || "ALL");
-  return n === "ALL" ? undefined : n;
+  return n === "ALL" ? undefined : (n as ContentType);
 }
 
 export function useDefaultContentQuery(options: {

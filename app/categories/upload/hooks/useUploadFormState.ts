@@ -3,7 +3,7 @@
  */
 
 import { useCallback, useEffect, useState } from "react";
-import { Dimensions } from "react-native";
+import { Dimensions, type ScaledSize } from "react-native";
 import { getOrientation } from "../../../../utils/responsive";
 import { detectFileType, validateMediaEligibility } from "../utils";
 import { collectFileGuidelineErrors } from "../utils/eligibilityRules";
@@ -78,7 +78,7 @@ export function useUploadFormState() {
   }, []);
 
   useEffect(() => {
-    const subscription = Dimensions.addEventListener("change", ({ window }) => {
+    const subscription = Dimensions.addEventListener("change", ({ window }: { window: ScaledSize }) => {
       const newOrientation =
         window.width > window.height ? "landscape" : "portrait";
       setOrientation(newOrientation);

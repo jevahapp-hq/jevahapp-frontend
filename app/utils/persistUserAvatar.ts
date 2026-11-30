@@ -18,8 +18,8 @@ export function pickDisplayAvatarUrl(user: {
 export function patchUserAvatar<T extends Record<string, any>>(
   user: T | null | undefined,
   avatarUrl: string
-): T | null {
-  if (!user) return user ?? null;
+): (T & { avatar: string; avatarUpload: string; avatarUpdatedAt: number }) | null {
+  if (!user) return null;
   const version = Date.now();
   return {
     ...user,

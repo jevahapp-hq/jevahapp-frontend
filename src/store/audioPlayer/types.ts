@@ -11,10 +11,12 @@ export type AudioEngine = {
   play: () => void;
   pause: () => void;
   seekTo: (seconds: number) => Promise<void>;
-  setPlaybackRate: (rate: number, pitchCorrectionQuality?: string) => void;
+  playbackRate?: number;
+  /** AudioPlayer only — AudioPlaylist exposes a writable `playbackRate` instead. */
+  setPlaybackRate?: (rate: number, pitchCorrectionQuality?: string) => void;
   skipTo?: (index: number) => void;
   destroy?: () => void;
-  remove?: () => void;
+  remove?: (...args: never[]) => void;
   release?: () => void;
   clearLockScreenControls?: () => void;
 };

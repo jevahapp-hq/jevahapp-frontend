@@ -10,6 +10,8 @@ import { ensurePlayingTrack } from "../../../src/shared/audio/playOrToggleTrack"
 import { mmkvGetJson, mmkvSetJson } from "../../../src/shared/cache/mmkvStorage";
 import {
   BIBLE_NARRATORS,
+  loadNarrationTimings,
+  narrationAudioUrl,
   type BibleNarratorId,
 } from "../../services/bibleNarrationApi";
 import {
@@ -24,7 +26,12 @@ import {
   PLAYBACK_CHUNK_CHARS,
   type BlockMark,
 } from "../../reader/ebookNarrationSync";
-import { spokenChapterVerses } from "../../utils/bibleNarrationSync";
+import {
+  spokenChapterVerses,
+  verseNumberAtTime,
+  verseStartMs,
+  type VerseTiming,
+} from "../../utils/bibleNarrationSync";
 
 const READER_KEY = "bible-narrator-id";
 const HIGHLIGHT_LEAD_MS = 200;
@@ -86,6 +93,7 @@ export function useBibleNarration({
     marks: BlockMark[];
     numbers: number[];
   } | null>(null);
+  const recordedRef = useRef<VerseTiming[] | null>(null);
   const trackIdRef = useRef<string | null>(null);
   const playGeneration = useRef(0);
   const prefetchToken = useRef(0);
@@ -135,6 +143,43 @@ export function useBibleNarration({
       if (clock.trackId !== id) return;
       const playing = store.isPlaying && !heldRef.current;
       if (playing && clock.progress < 0.98) heardRef.current = id;
+      const recorded = recordedRef.current;
+      if (recorded) {
+        if (
+          clock.duration >= 1000 &&
+          heardRef.current === id &&
+          clock.progress >= 0.995 &&
+          !playing &&
+          advancedRef.current !== id
+        ) {
+          advancedRef.current = id;
+          continueRef.current = true;
+          endedRef.current?.();
+          return;
+        }
+        const moved = clock.position > 250 && clock.progress < 0.995;
+        setHasMoved((prev) => (prev === moved ? prev : moved));
+        const spoken = scriptNow();
+        let nextVerse: number | null = null;
+        if (recorded.length > 0) {
+          nextVerse = verseNumberAtTime(
+            recorded,
+            clock.position + HIGHLIGHT_LEAD_MS * Math.max(rateRef.current, 1)
+          );
+        } else if (spoken.length > 0 && clock.duration > 0) {
+          const index = Math.min(
+            spoken.length - 1,
+            Math.floor((clock.position / clock.duration) * spoken.length)
+          );
+          nextVerse = spoken[index]?.verseNumber ?? null;
+        }
+        if (nextVerse != null) {
+          setActiveVerseNumber((prev) =>
+            prev === nextVerse ? prev : nextVerse
+          );
+        }
+        return;
+      }
       const chunk = chunkRef.current;
       if (
         chunk &&
@@ -188,6 +233,7 @@ export function useBibleNarration({
         ) || chunks[0];
       if (!chunk) return;
       const generation = ++playGeneration.current;
+      recordedRef.current = null;
       heldRef.current = false;
       setHeld(false);
       setPreparing(true);
@@ -240,17 +286,17 @@ export function useBibleNarration({
           Math.min(chunk.blocks.length - 1, blockOffset - chunk.blockOffset + localStart)
         );
         const start = blockStartMs(marks, localIndex);
-        for (let attempt = 0; attempt < 10; attempt += 1) {
-          const duration =
-            getAudioPlaybackClock().duration ||
-            useGlobalAudioPlayerStore.getState().duration;
-          if (duration > 0) {
-            if (start > 0) {
+        if (localStart > 0 && start > 80) {
+          for (let attempt = 0; attempt < 10; attempt += 1) {
+            const duration =
+              getAudioPlaybackClock().duration ||
+              useGlobalAudioPlayerStore.getState().duration;
+            if (duration > 0) {
               await useGlobalAudioPlayerStore.getState().seek(start);
+              break;
             }
-            break;
+            await new Promise((resolve) => setTimeout(resolve, 200));
           }
-          await new Promise((resolve) => setTimeout(resolve, 200));
         }
         if (generation !== playGeneration.current) {
           releaseReadingNarrationTrack();
@@ -276,6 +322,102 @@ export function useBibleNarration({
     [scriptNow]
   );
 
+  const playRecorded = useCallback(
+    async (id: BibleNarratorId, verseNumber: number) => {
+      const book = bookRef.current;
+      const chapter = chapterRef.current;
+      const url = narrationAudioUrl(book, chapter, id);
+      const spoken = scriptNow();
+      if (!url || spoken.length === 0) return false;
+      const generation = ++playGeneration.current;
+      recordedRef.current = null;
+      chunkRef.current = null;
+      heldRef.current = false;
+      setHeld(false);
+      setPreparing(true);
+      const timingsPromise = loadNarrationTimings(book, chapter, id);
+      try {
+        const narrator =
+          BIBLE_NARRATORS.find((item) => item.id === id)?.name || "Bible";
+        const track = {
+          id: `bible-narration-${id}-${book}-${chapter}`,
+          title: `${book} ${chapter}`,
+          artist: narrator,
+          audioUrl: url,
+          thumbnailUrl: "",
+          duration: 0,
+          source: "ebook" as const,
+        };
+        recordedRef.current = [];
+        trackIdRef.current = track.id;
+        advancedRef.current = null;
+        heardRef.current = null;
+        const store = useGlobalAudioPlayerStore.getState();
+        if (store.currentTrack?.id !== track.id) {
+          await ensurePlayingTrack(track, { queue: [track] });
+        }
+        if (generation !== playGeneration.current) return true;
+        const verseIndex = Math.max(
+          0,
+          spoken.findIndex((verse) => verse.verseNumber >= verseNumber)
+        );
+        const spokenVerse = spoken[verseIndex]?.verseNumber ?? verseNumber;
+        const jumpToVerse = async (timings: VerseTiming[]) => {
+          if (generation !== playGeneration.current) return;
+          recordedRef.current = timings;
+          if (timings.length) {
+            const startMs = verseStartMs(timings, spokenVerse);
+            if (startMs > 80) {
+              await useGlobalAudioPlayerStore.getState().seek(startMs);
+            }
+            return;
+          }
+          if (verseIndex > 0 && spoken.length > 1) {
+            const duration =
+              getAudioPlaybackClock().duration ||
+              useGlobalAudioPlayerStore.getState().duration;
+            if (duration > 0) {
+              await useGlobalAudioPlayerStore
+                .getState()
+                .seek((verseIndex / spoken.length) * duration);
+            }
+          }
+        };
+        void timingsPromise.then(async (timings) => {
+          if (timings.length || verseIndex <= 0) {
+            await jumpToVerse(timings);
+            return;
+          }
+          for (let attempt = 0; attempt < 12; attempt += 1) {
+            if (generation !== playGeneration.current) return;
+            const duration =
+              getAudioPlaybackClock().duration ||
+              useGlobalAudioPlayerStore.getState().duration;
+            if (duration > 0) {
+              await jumpToVerse(timings);
+              return;
+            }
+            await new Promise((resolve) => setTimeout(resolve, 200));
+          }
+        });
+        await useGlobalAudioPlayerStore.getState().setRate(rateRef.current);
+        if (generation !== playGeneration.current) return true;
+        if (!useGlobalAudioPlayerStore.getState().isPlaying) {
+          await useGlobalAudioPlayerStore.getState().play();
+        }
+        return true;
+      } catch (error) {
+        if (generation !== playGeneration.current) return true;
+        recordedRef.current = null;
+        console.warn("Bible audio failed", error);
+        return false;
+      } finally {
+        if (generation === playGeneration.current) setPreparing(false);
+      }
+    },
+    [scriptNow]
+  );
+
   const playFromVerse = useCallback(
     async (verseNumber: number) => {
       const spoken = scriptNow();
@@ -285,11 +427,13 @@ export function useBibleNarration({
       }
       pendingVerseRef.current = null;
       prefetchToken.current += 1;
+      const played = await playRecorded(readerIdRef.current, verseNumber);
+      if (played) return;
       const index = spoken.findIndex((verse) => verse.verseNumber >= verseNumber);
       const start = index >= 0 ? index : 0;
       await playChunk(readerIdRef.current, start, 0);
     },
-    [playChunk, scriptNow]
+    [playChunk, playRecorded, scriptNow]
   );
 
   useEffect(() => {
@@ -330,6 +474,7 @@ export function useBibleNarration({
     prefetchToken.current += 1;
     continueRef.current = false;
     pendingVerseRef.current = null;
+    recordedRef.current = null;
     heldRef.current = true;
     releaseReadingNarrationTrack();
   }, []);
@@ -479,9 +624,9 @@ export function useBibleNarration({
       if (!current.startsWith("bible-narration-")) return;
       const numbers = chunkRef.current?.numbers || [];
       const verse = activeVerseNumber || numbers[0] || 1;
-      void playChunk(id, Math.max(0, scriptNow().findIndex((item) => item.verseNumber === verse)), 0);
+      void playFromVerse(verse);
     },
-    [activeVerseNumber, playChunk, scriptNow]
+    [activeVerseNumber, playFromVerse, scriptNow]
   );
 
   const setRate = useCallback(async (next: number) => {

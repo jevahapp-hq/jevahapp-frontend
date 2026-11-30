@@ -62,7 +62,7 @@ async function resolvePdfFile(
 export function usePdfChapterExtraction({ url, localUri, enabled }: Options) {
   const [status, setStatus] = useState<ExtractionStatus>("idle");
   const [error, setError] = useState<string | null>(null);
-  const [pdfBase64, setPdfBase64] = useState<string | null>(null);
+  const [pdfFileUri, setPdfFileUri] = useState<string | null>(null);
   const [chapters, setChapters] = useState<EbookChapter[]>([]);
   const [extractedPages, setExtractedPages] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -81,7 +81,7 @@ export function usePdfChapterExtraction({ url, localUri, enabled }: Options) {
   const reset = useCallback(() => {
     setStatus("idle");
     setError(null);
-    setPdfBase64(null);
+    setPdfFileUri(null);
     setChapters([]);
     setExtractedPages(0);
     setTotalPages(0);
@@ -99,7 +99,7 @@ export function usePdfChapterExtraction({ url, localUri, enabled }: Options) {
       liveChaptersRef.current = cacheRef.current.chapters;
       setTotalPages(cacheRef.current.totalPages);
       setExtractedPages(cacheRef.current.totalPages);
-      setPdfBase64(null);
+      setPdfFileUri(null);
       setError(null);
       setStatus("ready");
       return;
@@ -112,21 +112,20 @@ export function usePdfChapterExtraction({ url, localUri, enabled }: Options) {
     const prepare = async () => {
       setStatus("preparing");
       setError(null);
-      setPdfBase64(null);
+      setPdfFileUri(null);
       setChapters([]);
       setExtractedPages(0);
       setTotalPages(0);
       liveChaptersRef.current = [];
       try {
         const fileUri = await resolvePdfFile(url, localUri);
-        const b64 = await FileSystem.readAsStringAsync(fileUri, {
-          encoding: FileSystem.EncodingType.Base64,
-        });
+        const info = await FileSystem.getInfoAsync(fileUri);
+        const size = info.exists && "size" in info ? Number(info.size) || 0 : 0;
         if (cancelled || requestId !== requestIdRef.current) return;
-        if (!b64) {
+        if (!size) {
           throw new Error("PDF file was empty");
         }
-        setPdfBase64(b64);
+        setPdfFileUri(fileUri);
         setStatus("extracting");
       } catch (e) {
         if (cancelled || requestId !== requestIdRef.current) return;
@@ -162,7 +161,7 @@ export function usePdfChapterExtraction({ url, localUri, enabled }: Options) {
       return;
     }
     if (message.type === "done") {
-      setPdfBase64(null);
+      setPdfFileUri(null);
       setTotalPages(message.totalPages || 0);
       setStatus("ready");
       cacheRef.current = {
@@ -190,7 +189,7 @@ export function usePdfChapterExtraction({ url, localUri, enabled }: Options) {
   return {
     status,
     error,
-    pdfBase64,
+    pdfFileUri,
     chapters,
     extractedPages,
     totalPages,

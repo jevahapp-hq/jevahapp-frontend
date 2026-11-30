@@ -488,7 +488,7 @@ const styles = StyleSheet.create({
     justifyContent: "flex-end",
   },
   backdropHit: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
   },
   backdropFill: {
     flex: 1,

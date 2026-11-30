@@ -1,33 +1,31 @@
-import React, {
-  useCallback,
-  useEffect,
-  useRef,
-  useState,
-  Suspense,
-  lazy,
-  type ReactNode,
+import {
+    lazy,
+    memo,
+    Suspense,
+    useCallback,
+    useEffect,
+    useRef,
+    useState,
+    type ReactNode,
 } from "react";
 import {
-  Dimensions,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
+    Dimensions,
+    ScrollView,
+    StyleSheet,
+    Text,
+    TouchableOpacity,
+    View,
+    type ScrollViewInstance,
 } from "react-native";
 
 import { useFocusEffect, useLocalSearchParams } from "expo-router";
 import { AllContentTikTok } from "../../src/features/media/AllContentTikTok";
 import { FeedSkeletonStack } from "../../src/features/media/AllContentTikTok/components/FeedMediaCardSkeleton";
-import {
-  getResponsiveBorderRadius,
-  getResponsiveSpacing,
-} from "../../utils/responsive";
-import Header from "../components/Header";
+import { readHomeFeedCategory, rememberHomeFeedCategory } from "../../src/shared/media/homeFeedCategory";
+import { getResponsiveSpacing, JAKARTA } from "../../utils/responsive";
 import { ContentErrorBoundary } from "../components/ContentErrorBoundary";
+import Header from "../components/Header";
 import { useAuth } from "../hooks/useAuth";
-import { setEbookFeedActive } from "../../src/shared/layout/createFabGate";
-import { rememberHomeFeedCategory, readHomeFeedCategory } from "../../src/shared/media/homeFeedCategory";
 
 const Music = lazy(() => import("./music"));
 const Hymns = lazy(() => import("./hymns"));
@@ -92,7 +90,7 @@ const mapContentTypeToCategory = (contentType: string): string => {
   return categories.includes(upper) ? upper : "ALL";
 };
 
-export default function HomeTabContent({
+function HomeTabContent({
   isTabActive = true,
 }: {
   isTabActive?: boolean;
@@ -125,18 +123,12 @@ export default function HomeTabContent({
     seededCategoryRef.current = true;
     rememberHomeFeedCategory(mapCategoryToContentType(initialCategory));
   }
-  useEffect(() => {
-    const onEbookPage = isTabActive && selectedCategory === "E-BOOKS";
-    setEbookFeedActive(onEbookPage);
-    return () => setEbookFeedActive(false);
-  }, [isTabActive, selectedCategory]);
 
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const chipLayouts = useRef<Record<string, { x: number; width: number }>>(
     {}
   );
   const lastAppliedParamRef = useRef(defaultCategoryValue);
-  const chipRadius = getResponsiveBorderRadius("medium");
   const railPad = getResponsiveSpacing(16, 20, 24, 32);
 
   const scrollChipIntoView = useCallback((category: string) => {
@@ -246,7 +238,7 @@ export default function HomeTabContent({
                   activeOpacity={0.6}
                   delayPressIn={0}
                   delayPressOut={0}
-                  onPress={() => handleCategoryPress(category)}
+                  onPressIn={() => handleCategoryPress(category)}
                   onLayout={(event) => {
                     chipLayouts.current[category] = {
                       x: event.nativeEvent.layout.x,
@@ -258,23 +250,25 @@ export default function HomeTabContent({
                     flexShrink: 0,
                     marginHorizontal: 4,
                     paddingHorizontal: 12,
-                    paddingVertical: 8,
-                    borderRadius: chipRadius,
+                    borderRadius: 12,
                     borderWidth: selected ? 0 : 1,
                     borderColor: selected ? "transparent" : "#6B6E7C",
                     backgroundColor: selected ? "#000000" : "#FFFFFF",
-                    height: 40,
+                    height: 25,
                     justifyContent: "center",
                     alignItems: "center",
                   }}
                 >
-                  <View>
+                  <View style={{ flexShrink: 0 }}>
                     <Text
+                      allowFontScaling={false}
                       style={{
-                        fontFamily: "PlusJakartaSans_700Bold",
-                        fontSize: 13,
-                        lineHeight: 16,
+                        fontFamily: JAKARTA.semibold,
+                        fontSize: 11,
+                        lineHeight: 14,
                         color: selected ? "#FFFFFF" : "#1D2939",
+                        includeFontPadding: false,
+                        paddingRight: 8,
                       }}
                     >
                       {category}
@@ -342,6 +336,8 @@ export default function HomeTabContent({
   );
 }
 
+export default memo(HomeTabContent);
+
 const styles = StyleSheet.create({
   root: {
     flex: 1,
@@ -353,8 +349,9 @@ const styles = StyleSheet.create({
     backgroundColor: "#FCFCFD",
   },
   rail: {
-    minHeight: 60,
-    paddingVertical: 8,
+    minHeight: 37,
+    marginTop: 8,
+    paddingVertical: 6,
     backgroundColor: "#FCFCFD",
     justifyContent: "center",
   },
@@ -367,10 +364,10 @@ const styles = StyleSheet.create({
   },
   liveDot: {
     position: "absolute",
-    top: -6,
+    top: -4,
     right: -8,
-    width: 6,
-    height: 6,
+    width: 5,
+    height: 5,
     borderRadius: 3,
     backgroundColor: "red",
   },

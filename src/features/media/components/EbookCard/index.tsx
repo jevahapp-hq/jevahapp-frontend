@@ -2,7 +2,7 @@
  * EbookCard — thin composition shell (cover + shared chrome).
  */
 import React, { memo, useCallback, useRef } from "react";
-import { View } from "react-native";
+import { View, type HostInstance } from "react-native";
 import { useCommentModal } from "../../../../../app/context/CommentModalContext";
 import { EbookCardProps } from "../../../../shared/types";
 import {
@@ -30,7 +30,7 @@ export const EbookCard: React.FC<EbookCardProps> = ({
 }) => {
   const { showCommentModal, isVisible: commentsFocused } = useCommentModal();
   const contentId = ebook._id || `ebook-${index}`;
-  const coverAnchorRef = useRef<View>(null);
+  const coverAnchorRef = useRef<HostInstance>(null);
 
   const chrome = useMediaCardChrome({
     item: ebook,
@@ -51,7 +51,7 @@ export const EbookCard: React.FC<EbookCardProps> = ({
   }, [contentId, ebook, onComment, showCommentModal]);
 
   return (
-    <MediaCardShell className="flex flex-col mb-10" style={{}}>
+    <MediaCardShell>
       <View ref={coverAnchorRef} collapsable={false}>
         <EbookCardCoverArea ebook={ebook} onPress={openEbook} />
       </View>

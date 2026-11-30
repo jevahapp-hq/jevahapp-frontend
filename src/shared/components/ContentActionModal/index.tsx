@@ -97,7 +97,7 @@ export default function ContentActionModal({
 
   /** iOS cannot present a second RN Modal while this sheet is still open. */
   const presentAfterSheetClose = (action?: () => void) => {
-    pendingAfterClose.current = action;
+    pendingAfterClose.current = action ?? null;
     requestClose();
   };
 

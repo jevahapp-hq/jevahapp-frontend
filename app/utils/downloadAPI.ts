@@ -47,7 +47,7 @@ class DownloadAPI {
     return getApiBaseUrl();
   }
 
-  private async getAuthHeaders(): Promise<HeadersInit> {
+  private async getAuthHeaders(): Promise<Record<string, string>> {
     try {
       const TokenUtils = (await import("./tokenUtils")).default;
       const token = await TokenUtils.getAuthToken();

@@ -330,9 +330,9 @@ export const ReelsSpeakerInfo: React.FC<ReelsSpeakerInfoProps> = ({
       >
         <View
           style={{
-            width: getResponsiveSize(28, 32, 36),
-            height: getResponsiveSize(28, 32, 36),
-            borderRadius: getResponsiveSize(14, 16, 18),
+            width: 26,
+            height: 26,
+            borderRadius: 13,
             backgroundColor: "rgba(255, 255, 255, 0.9)",
             alignItems: "center",
             justifyContent: "center",
@@ -345,7 +345,7 @@ export const ReelsSpeakerInfo: React.FC<ReelsSpeakerInfoProps> = ({
         >
           <Ionicons
             name="ellipsis-vertical"
-            size={getResponsiveSize(14, 16, 18)}
+            size={14}
             color="#3A3E50"
           />
         </View>

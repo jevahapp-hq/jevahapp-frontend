@@ -16,7 +16,7 @@ export default function FilteredMediaList({ tag }: { tag: string }) {
     <View style={{ padding: 16 }}>
       <FlatList
         data={filteredMedia}
-        keyExtractor={(item) => item.id}
+        keyExtractor={(item, index) => item._id || `media-${index}`}
         renderItem={({ item }) => (
           <View style={{ marginBottom: 12 }}>
             <Text style={{ fontWeight: "bold" }}>{item.title}</Text>

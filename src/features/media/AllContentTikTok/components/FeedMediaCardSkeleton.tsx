@@ -113,7 +113,7 @@ export function FeedMediaCardSkeleton({
   return (
     <Animated.View
       style={{
-        marginBottom: 16,
+        marginBottom: 28,
         backgroundColor: PAGE_BG,
         opacity: enter,
         transform: [

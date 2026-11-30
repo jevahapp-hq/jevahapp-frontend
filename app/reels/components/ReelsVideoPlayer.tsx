@@ -228,6 +228,7 @@ const ReelsVideoPlayer = memo(
       return () => {
         delete videoRefs.current[videoKey];
         const leaving = player;
+        if (!leaving) return;
         enqueueReelPlayerJob(videoKey, "pause", () => {
           try {
             leaving.muted = true;

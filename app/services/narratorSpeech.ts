@@ -1,9 +1,9 @@
 import * as Crypto from "expo-crypto";
 import * as FileSystem from "expo-file-system/legacy";
 import type { BibleNarratorId } from "./bibleNarrationApi";
+import { NARRATOR_GEC_VERSION, secMsGec } from "./narratorSecMsGec";
 
 const TOKEN = "6A5AA1D4EAFF4E9FB37E23D68491D6F4";
-const CLIENT_VERSION = "1-143.0.3650.75";
 const USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36 Edg/143.0.0.0";
 
@@ -28,17 +28,6 @@ function connectionId(): string {
   return Array.from({ length: 32 }, () =>
     Math.floor(Math.random() * 16).toString(16)
   ).join("");
-}
-
-async function secMsGec(): Promise<string> {
-  let ticks = Date.now() / 1000 + 11644473600;
-  ticks -= ticks % 300;
-  ticks = Math.round(ticks * 1e7);
-  const digest = await Crypto.digestStringAsync(
-    Crypto.CryptoDigestAlgorithm.SHA256,
-    `${ticks}${TOKEN}`
-  );
-  return digest.toUpperCase();
 }
 
 function escapeSsml(text: string): string {
@@ -80,9 +69,14 @@ function concatBytes(parts: Uint8Array[]): Uint8Array {
 
 function toBase64(bytes: Uint8Array): string {
   let binary = "";
-  const size = 0x8000;
+  const size = 1024;
   for (let index = 0; index < bytes.length; index += size) {
-    binary += String.fromCharCode(...bytes.subarray(index, index + size));
+    const slice = bytes.subarray(index, Math.min(index + size, bytes.length));
+    let chunk = "";
+    for (let cursor = 0; cursor < slice.length; cursor += 1) {
+      chunk += String.fromCharCode(slice[cursor]);
+    }
+    binary += chunk;
   }
   return globalThis.btoa(binary);
 }
@@ -95,7 +89,7 @@ function audioBytes(data: ArrayBuffer): Uint8Array | null {
   return new Uint8Array(data.slice(start));
 }
 
-function bytesFromBase64(value: string): Uint8Array {
+function bytesFromBase64(value: string): Uint8Array<ArrayBuffer> {
   const binary = globalThis.atob(value);
   const out = new Uint8Array(binary.length);
   for (let index = 0; index < binary.length; index += 1) {
@@ -164,25 +158,33 @@ function synthesizeChunk(
       resolve({ bytes, words });
     };
     void (async () => {
-      const gec = await secMsGec();
+      const gec = secMsGec();
       const id = connectionId();
+      const muid = connectionId().toUpperCase();
       const url =
         "wss://speech.platform.bing.com/consumer/speech/synthesize/readaloud/edge/v1" +
         `?TrustedClientToken=${TOKEN}&Sec-MS-GEC=${gec}` +
-        `&Sec-MS-GEC-Version=${CLIENT_VERSION}&ConnectionId=${id}`;
+        `&Sec-MS-GEC-Version=${NARRATOR_GEC_VERSION}&ConnectionId=${id}`;
       const Socket = WebSocket as unknown as new (
         address: string,
         protocols?: string | string[],
         options?: { headers?: Record<string, string> }
       ) => WebSocket;
-      const socket = new Socket(url, [], {
-        headers: {
-          "User-Agent": USER_AGENT,
-          Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
-          Pragma: "no-cache",
-          "Cache-Control": "no-cache",
-        },
-      });
+      let socket: WebSocket;
+      try {
+        socket = new Socket(url, [], {
+          headers: {
+            "User-Agent": USER_AGENT,
+            Origin: "chrome-extension://jdiccldimpdaibmpdkjnbmckianbfold",
+            Pragma: "no-cache",
+            "Cache-Control": "no-cache",
+            Cookie: `muid=${muid};`,
+          },
+        });
+      } catch (error) {
+        fail(error instanceof Error ? error : new Error("Narrator connection failed"));
+        return;
+      }
       socket.binaryType = "arraybuffer";
       const pieces: Uint8Array[] = [];
       const words: SpokenWord[] = [];

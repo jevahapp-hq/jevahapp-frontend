@@ -1,26 +1,26 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useCallback, useEffect, useRef, useState, Suspense, lazy } from "react";
-import { Dimensions, ScrollView, Text, TextInput, TouchableOpacity, View } from "react-native";
+import { lazy, memo, Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { Dimensions, ScrollView, Text, TextInput, TouchableOpacity, View, type ScrollViewInstance } from "react-native";
+import { ListSkeletonStack } from "../../../src/features/media/AllContentTikTok/components/FeedMediaCardSkeleton";
 import {
-    getResponsiveBorderRadius,
     getResponsiveShadow,
     getResponsiveSpacing,
-    getResponsiveTextStyle,
+    JAKARTA,
 } from "../../../utils/responsive";
 import BottomNavOverlay from "../../components/layout/BottomNavOverlay";
 import { navigateMainTab } from "../../utils/navigation";
-import { ListSkeletonStack } from "../../../src/features/media/AllContentTikTok/components/FeedMediaCardSkeleton";
 import AllLibrary from "./AllLibrary";
 
 const Music = lazy(() => import("../../categories/music"));
+const Hymns = lazy(() => import("../../categories/hymns"));
 const PlaylistsLibrary = lazy(() => import("./PlaylistsLibrary"));
 
 const ContentLoadingFallback = () => <ListSkeletonStack rows={7} />;
 
-const categories = ["ALL", "SERMON", "MUSIC", "E-BOOKS", "VIDEO", "PLAYLISTS"];
+const categories = ["ALL", "SERMON", "MUSIC", "HYMNS", "E-BOOKS", "VIDEO", "PLAYLISTS"];
 const GRID_CATEGORIES = new Set(["ALL", "SERMON", "E-BOOKS", "VIDEO"]);
 
-export default function LibraryScreen({
+function LibraryScreen({
   embedded = false,
   active = true,
 }: {
@@ -32,7 +32,7 @@ export default function LibraryScreen({
   const [selectedCategory, setSelectedCategory] = useState("ALL");
   const [query, setQuery] = useState("");
   const [activeTab, setActiveTab] = useState<string>("Library");
-  const scrollViewRef = useRef<ScrollView>(null);
+  const scrollViewRef = useRef<ScrollViewInstance>(null);
   const buttonLayouts = useRef<{ [key: string]: { x: number; width: number } }>({});
 
   // Scroll to selected category button when category changes
@@ -102,6 +102,13 @@ export default function LibraryScreen({
         </Suspense>
       );
     }
+    if (selectedCategory === "HYMNS") {
+      return (
+        <Suspense fallback={<ContentLoadingFallback />}>
+          <Hymns embedded />
+        </Suspense>
+      );
+    }
     if (selectedCategory === "PLAYLISTS") {
       return (
         <Suspense fallback={<ContentLoadingFallback />}>
@@ -146,7 +153,8 @@ export default function LibraryScreen({
       {/* Category tabs - matching AllContent style exactly */}
       <View
         style={{
-          height: 76,
+          height: 41,
+          marginTop: 8,
           paddingHorizontal: getResponsiveSpacing(16, 20, 24, 32),
           backgroundColor: "#FCFCFD",
           justifyContent: "center",
@@ -156,13 +164,13 @@ export default function LibraryScreen({
           ref={scrollViewRef}
           horizontal
           showsHorizontalScrollIndicator={false}
-          style={{ height: 76 }}
+          style={{ height: 41 }}
           contentContainerStyle={{ alignItems: "center" }}
         >
           {categories.map((category) => (
             <TouchableOpacity
               key={category}
-              onPress={() => handleCategoryPress(category)}
+              onPressIn={() => handleCategoryPress(category)}
               delayPressIn={0}
               onLayout={(event) => {
                 const { x, width } = event.nativeEvent.layout;
@@ -170,46 +178,42 @@ export default function LibraryScreen({
               }}
               activeOpacity={0.7}
               style={{
-                paddingHorizontal: getResponsiveSpacing(12, 16, 20, 24),
-                paddingVertical: getResponsiveSpacing(6, 8, 10, 12),
-                marginHorizontal: getResponsiveSpacing(4, 6, 8, 10),
-                borderRadius: getResponsiveBorderRadius("medium"),
+                paddingHorizontal: 12,
+                marginHorizontal: 4,
+                borderRadius: 12,
                 backgroundColor:
                   selectedCategory === category ? "black" : "white",
                 borderWidth: selectedCategory === category ? 0 : 1,
                 borderColor:
                   selectedCategory === category ? "transparent" : "#6B6E7C",
                 ...getResponsiveShadow(),
-                minWidth: 48,
-                minHeight: 44,
+                height: 25,
+                flexShrink: 0,
                 justifyContent: "center",
                 alignItems: "center",
               }}
             >
-              <View style={{ position: "relative" }}>
-                <Text
-                  style={[
-                    getResponsiveTextStyle("button"),
-                    {
-                      color:
-                        selectedCategory === category ? "white" : "#1D2939",
-                    },
-                  ]}
-                >
-                  {category}
-                </Text>
-              </View>
+              <Text
+                allowFontScaling={false}
+                style={{
+                  fontFamily: JAKARTA.semibold,
+                  fontSize: 11,
+                  lineHeight: 14,
+                  includeFontPadding: false,
+                  paddingRight: 8,
+                  color: selectedCategory === category ? "white" : "#1D2939",
+                }}
+              >
+                {category}
+              </Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
       </View>
 
-      {/* Content area - conditional rendering to avoid VirtualizedList nesting */}
       {selectedCategory === "PLAYLISTS" ? (
-        // PlaylistsLibrary handles its own scrolling with FlatList
         <View style={{ flex: 1, marginTop: 8 }}>{renderContent()}</View>
       ) : (
-        // Other categories can use ScrollView
         <View style={{ flex: 1, width: "100%", backgroundColor: "#FCFCFD" }}>
           {renderContent()}
         </View>
@@ -226,3 +230,5 @@ export default function LibraryScreen({
     </View>
   );
 }
+
+export default memo(LibraryScreen);

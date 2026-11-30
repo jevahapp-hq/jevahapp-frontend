@@ -1,3 +1,5 @@
+import { nameFromUserLike } from "@/shared/author";
+import type { MediaItem } from "@/shared/types";
 import { Feather, Ionicons, MaterialIcons } from '@expo/vector-icons';
 import { useFocusEffect, useRouter } from 'expo-router';
 import * as Share from 'expo-sharing';
@@ -11,7 +13,7 @@ interface EbookItem {
   title: string;
   description?: string;
   speaker?: string;
-  uploadedBy?: string;
+  uploadedBy?: MediaItem["uploadedBy"];
   createdAt: string;
   timeAgo?: string;
   speakerAvatar?: any;
@@ -114,7 +116,7 @@ export default function ViewEbook() {
       pathname: "/categories/ViewContent/ViewEbook",
       params: {
         title: ebook.title,
-        speaker: ebook.speaker || ebook.uploadedBy || "Unknown Author",
+        speaker: ebook.speaker || nameFromUserLike(ebook.uploadedBy) || "Unknown Author",
         timeAgo: ebook.timeAgo || "Recent",
         views: String(ebook.views || 0),
         imageUrl: typeof ebook.imageUrl === 'string' ? ebook.imageUrl : '',
@@ -227,12 +229,12 @@ export default function ViewEbook() {
                       }}
                     >
                       <Text className="text-[#1D2939] font-jakarta-medium ml-2">
-                        {checkIfDownloaded(item._id || item.fileUrl) ? "Downloaded" : "Download"}
+                        {checkIfDownloaded(item._id || item.fileUrl || "") ? "Downloaded" : "Download"}
                       </Text>
                       <Ionicons 
-                        name={checkIfDownloaded(item._id || item.fileUrl) ? "checkmark-circle" : "download-outline"} 
+                        name={checkIfDownloaded(item._id || item.fileUrl || "") ? "checkmark-circle" : "download-outline"} 
                         size={24} 
-                        color={checkIfDownloaded(item._id || item.fileUrl) ? "#256E63" : "#090E24"} 
+                        color={checkIfDownloaded(item._id || item.fileUrl || "") ? "#256E63" : "#090E24"} 
                       />
                     </TouchableOpacity>
                   </View>
@@ -246,7 +248,7 @@ export default function ViewEbook() {
                     numberOfLines={1}
                     ellipsizeMode="tail"
                   >
-                    {item.speaker || item.uploadedBy || "Unknown Author"}
+                    {item.speaker || nameFromUserLike(item.uploadedBy) || "Unknown Author"}
                   </Text>
                   <TouchableOpacity
                     onPress={() => { closeAllMenus(); setModalIndex(modalIndex === index ? null : index); }}

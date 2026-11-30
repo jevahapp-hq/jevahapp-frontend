@@ -232,7 +232,7 @@ const renderMiniCards = (
         const modalKey = `rec-${index}`;
         const imageUrl =
           typeof item.imageUrl === "number"
-            ? Image.resolveAssetSource(item.imageUrl).uri
+            ? Image.resolveAssetSource(item.imageUrl)?.uri
             : item.imageUrl;
 
         return (
@@ -253,7 +253,7 @@ const renderMiniCards = (
                     category: "LIVE",
                     speakerAvatar: Image.resolveAssetSource(
                       require("../../assets/images/Avatar-1.png")
-                    ).uri, // Static avatar for now
+                    )?.uri, // Static avatar for now
                     source: "LiveComponent",
                   },
                 })
@@ -395,13 +395,13 @@ export default function LiveComponent() {
               isLive: "true",
               imageUrl:
                 typeof video.imageUrl === "number"
-                  ? Image.resolveAssetSource(video.imageUrl).uri
+                  ? Image.resolveAssetSource(video.imageUrl)?.uri
                   : (typeof video.imageUrl === "object" && video.imageUrl && "uri" in video.imageUrl)
                     ? (video.imageUrl as any).uri
                     : (video.imageUrl as string),
               speakerAvatar:
                 typeof video.speakerAvatar === "number"
-                  ? Image.resolveAssetSource(video.speakerAvatar).uri
+                  ? Image.resolveAssetSource(video.speakerAvatar)?.uri
                   : (typeof video.speakerAvatar === "object" && video.speakerAvatar && "uri" in video.speakerAvatar)
                     ? (video.speakerAvatar as any).uri
                     : (video.speakerAvatar as string),
@@ -572,12 +572,12 @@ export default function LiveComponent() {
           const modalKey = `fav-${index}`;
           const imageUrl =
             typeof item.imageUrl === "number"
-              ? Image.resolveAssetSource(item.imageUrl).uri
+              ? Image.resolveAssetSource(item.imageUrl)?.uri
               : item.imageUrl;
 
           const speakerAvatar =
             typeof item.speakerAvatar === "number"
-              ? Image.resolveAssetSource(item.speakerAvatar).uri
+              ? Image.resolveAssetSource(item.speakerAvatar)?.uri
               : item.speakerAvatar;
 
           return (
@@ -764,7 +764,7 @@ export default function LiveComponent() {
             />
             <View
               style={{
-                ...StyleSheet.absoluteFillObject,
+                ...StyleSheet.absoluteFill,
                 backgroundColor: "rgba(9, 14, 36, 0.4)",
               }}
             />

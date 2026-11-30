@@ -24,13 +24,11 @@ export const testAuthentication = async () => {
     });
 
     // Test auth service methods
-    const isAuth = await authService.isAuthenticated();
-    const storedUser = await authService.getUser();
     const storedToken = await authService.getToken();
+    const isAuth = !!storedToken;
     
     console.log('🔧 Auth Service Results:', {
       isAuthenticated: isAuth,
-      storedUser: storedUser ? Object.keys(storedUser) : null,
       storedToken: !!storedToken
     });
 
@@ -44,7 +42,7 @@ export const testAuthentication = async () => {
     console.error('❌ Auth Test Failed:', error);
     return {
       success: false,
-      error: error.message
+      error: error instanceof Error ? error.message : String(error)
     };
   }
 };
@@ -78,7 +76,7 @@ export const testAPIConnectivity = async () => {
     console.error('❌ API Connectivity Test Failed:', error);
     return {
       success: false,
-      error: error.message,
+      error: error instanceof Error ? error.message : String(error),
       isReachable: false
     };
   }
@@ -87,11 +85,11 @@ export const testAPIConnectivity = async () => {
 export const clearAuthForTesting = async () => {
   console.log('🧹 Clearing auth data for testing...');
   try {
-    await authService.clearAuthData();
+    await authService.logout();
     console.log('✅ Auth data cleared successfully');
     return { success: true };
   } catch (error) {
     console.error('❌ Failed to clear auth data:', error);
-    return { success: false, error: error.message };
+    return { success: false, error: error instanceof Error ? error.message : String(error) };
   }
 };

@@ -1,10 +1,10 @@
 
-import { useSignUp } from "@clerk/clerk-expo";
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import { useRouter } from "expo-router";
 import { useCallback, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   Image,
   Keyboard,
   KeyboardAvoidingView,
@@ -17,11 +17,15 @@ import {
 } from "react-native";
 import AuthHeader from "../components/AuthHeader";
 import authService from "../services/authService";
-import VerifyEmail from "../components/auth/VerifyEmailSheet";
-import { setPendingSignup } from "../utils/pendingSignup";
+import { resumeUnverifiedSignup } from "../utils/resumeUnverifiedSignup";
+import {
+  authErrorMessage,
+  isExistingAccountMessage,
+  isPendingVerificationMessage,
+  savePendingSignup,
+} from "../utils/pendingSignup";
 
 export default function SignUpScreen() {
-  const { isLoaded, signUp } = useSignUp();
   const router = useRouter();
 
   const [emailAddress, setEmailAddress] = useState("");
@@ -30,7 +34,6 @@ export default function SignUpScreen() {
   const [lastName, setLastName] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
-  const [showModal, setShowModal] = useState(false);
   const [acceptedTerms, setAcceptedTerms] = useState(false);
 
   const [emailError, setEmailError] = useState("");
@@ -118,24 +121,47 @@ export default function SignUpScreen() {
 
       console.log("✅ Registration result:", result);
 
+      const draft = {
+        email: emailAddress.trim().toLowerCase(),
+        password,
+        firstName: firstName.trim(),
+        lastName: lastName.trim(),
+      };
+
       if (result.success) {
         const { markLoginTourPending } = await import(
           "../components/loginTour/loginTourStorage"
         );
         markLoginTourPending();
-        setPendingSignup({
-          email: emailAddress,
-          password,
-          firstName,
-          lastName,
-        });
-        // Register already emails the code — do not resend or the first code becomes invalid.
-        setShowModal(true);
-      } else {
-        // Handle API error
-        const errorMessage = result.data?.message || result.error || "Registration failed. Please try again.";
-        alert(errorMessage);
+        // Register already emailed the code. Persist it before the user leaves
+        // for their inbox so Android can reopen this same step.
+        await savePendingSignup(draft);
+        router.replace("/auth/codeVerification");
+        return;
       }
+
+      const errorMessage =
+        authErrorMessage(result) || "Registration failed. Please try again.";
+      if (
+        isExistingAccountMessage(errorMessage) ||
+        isPendingVerificationMessage(errorMessage)
+      ) {
+        const outcome = await resumeUnverifiedSignup(draft);
+        if (outcome === "signin") {
+          Alert.alert(
+            "Email already verified",
+            "This email already has an account. Sign in with your password."
+          );
+          router.replace({
+            pathname: "/auth/login",
+            params: { emailAddress: draft.email },
+          });
+          return;
+        }
+        router.replace("/auth/codeVerification");
+        return;
+      }
+      Alert.alert("Sign up", errorMessage);
     } catch (err: any) {
       console.error("❌ Registration error:", err);
 
@@ -150,12 +176,7 @@ export default function SignUpScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [validateForm, emailAddress, password, firstName, lastName]);
-
-  const handleModalClose = useCallback(() => {
-    setShowModal(false);
-    setIsLoading(false);
-  }, []);
+  }, [validateForm, emailAddress, password, firstName, lastName, router]);
 
   return (
     <View className="flex-1 bg-white">
@@ -373,15 +394,6 @@ export default function SignUpScreen() {
         </ScrollView>
       </KeyboardAvoidingView>
 
-      <VerifyEmail
-        visible={showModal}
-        onClose={handleModalClose}
-        emailAddress={emailAddress.trim().toLowerCase()}
-        password={password}
-        firstName={firstName.trim()}
-        lastName={lastName.trim()}
-        codeAlreadySent
-      />
     </View>
   );
 }

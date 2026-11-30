@@ -12,7 +12,11 @@ import type { FeedRow } from "../types";
 /** Backup if the list stops and viewability never fires again. */
 const SCROLL_SETTLE_MS = 32;
 
-function firstMediaRow(info: ViewabilityInfo | null | undefined): FeedRow | null {
+type MediaFeedRow = Extract<FeedRow, { rowType: "media" }>;
+
+function firstMediaRow(
+  info: ViewabilityInfo | null | undefined
+): MediaFeedRow | null {
   const items = info?.viewableItems;
   if (!Array.isArray(items)) return null;
   for (const token of items) {
@@ -93,7 +97,7 @@ export function useFeedViewability(options: {
 
     hasDeterminedVisibilityRef.current = true;
 
-    let topRow: FeedRow | null = firstMediaRow(info);
+    const topRow = firstMediaRow(info);
 
     const topKey = topRow?.key ?? null;
     const topItem = topRow?.item;
@@ -176,7 +180,7 @@ export function useFeedViewability(options: {
     if (!isFeedActiveRef.current) return;
     if (commentsOpenRef.current) return;
 
-    let topRow: FeedRow | null = firstMediaRow(info);
+    const topRow = firstMediaRow(info);
 
     const topKey = topRow?.key ?? null;
     const topItem = topRow?.item;

@@ -160,7 +160,7 @@ export function createCacheActions(set: StoreSet, get: StoreGet) {
             continue;
           }
 
-          if (!next) next = { ...state.contentStats };
+          if (!next) next = { ...state.contentStats } as Record<string, ContentStats>;
           changed = true;
           next[contentId] = {
             ...base,

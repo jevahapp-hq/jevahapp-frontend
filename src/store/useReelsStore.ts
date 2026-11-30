@@ -1,4 +1,5 @@
 import { create } from "zustand";
+import type { MediaItem } from "../shared/types";
 
 interface VideoItem {
   title: string;
@@ -10,12 +11,12 @@ interface VideoItem {
   favorite: number;
   fileUrl: string;
   imageUrl: string;
-  speakerAvatar: string;
+  speakerAvatar: string | number | { uri: string } | null;
   _id: string;
   contentType: string;
   description?: string;
   createdAt: string;
-  uploadedBy?: string;
+  uploadedBy?: MediaItem["uploadedBy"];
 }
 
 /** Cross-surface resume (feed ↔ Reels) keyed by media id, not player key. */

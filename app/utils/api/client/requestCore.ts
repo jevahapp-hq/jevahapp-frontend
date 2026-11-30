@@ -161,8 +161,8 @@ export function performRequest<T = any>(
           if (__DEV__) {
             console.warn(`⚠️ API soft-fail: ${method} ${endpoint}`, msg);
           }
-        } else if (/timeout|aborted/i.test(msg)) {
-          console.warn(`API request timed out: ${method} ${endpoint}`, msg);
+        } else if (/timeout|aborted|authentication failed/i.test(msg)) {
+          console.warn(`API request failed: ${method} ${endpoint}`, msg);
         } else {
           console.error(`API request failed: ${method} ${endpoint}`, error);
         }

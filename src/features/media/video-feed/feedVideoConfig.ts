@@ -31,7 +31,8 @@ export const FEED_VIDEO_FOOTER_ESTIMATE = 88;
  * viewport width so wrapped copy is not clipped on small phones.
  */
 export const FEED_VIDEO_UNDER_REVIEW_EXTRA = 96;
-export const FEED_VIDEO_CARD_MARGIN = 64;
+/** Must match `FEED_ITEM_GAP` on the feed cards. A mismatch makes FlashList remeasure every row on the first scroll. */
+export const FEED_VIDEO_CARD_MARGIN = 28;
 export const FEED_VIDEO_ROW_SIZE =
   FEED_VIDEO_PLAYER_HEIGHT + FEED_VIDEO_FOOTER_ESTIMATE + FEED_VIDEO_CARD_MARGIN;
 

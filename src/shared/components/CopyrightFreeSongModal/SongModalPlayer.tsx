@@ -1,3 +1,4 @@
+import type { ScrollViewInstance } from "react-native";
 import React, { useRef } from "react";
 import type { ImageSourcePropType } from "react-native";
 import { ScrollView, StyleSheet, View } from "react-native";
@@ -73,7 +74,7 @@ export function SongModalPlayer({
   isTogglingSave,
   onToggleSave,
 }: SongModalPlayerProps) {
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   const handleSelect = (next: any) => {
     onSelectQueueSong?.(next);

@@ -58,7 +58,7 @@ export interface InteractionState {
 
   loadContentStats: (contentId: string, contentType?: string, options?: { forceRefresh?: boolean }) => Promise<void>;
   loadBatchContentStats: (
-    idsOrItems: string[] | import("../../../utils/engagementHelpers").BatchMetadataItem[],
+    idsOrItems: string[] | import("../../../app/utils/engagementHelpers").BatchMetadataItem[],
     contentType?: string,
     options?: { forceRefresh?: boolean }
   ) => Promise<void>;
@@ -83,5 +83,7 @@ export interface InteractionState {
   }>) => void;
 }
 
-export type StoreSet = (fn: (state: any) => any) => void;
+export type StoreSet = (
+  partial: Partial<InteractionState> | ((state: any) => any)
+) => void;
 export type StoreGet = () => any;

@@ -82,8 +82,6 @@ export default function CopyrightFreeSongModal(props: CopyrightFreeSongModalProp
           {props.visible ? (
             <StatusBar
               barStyle="light-content"
-              backgroundColor="transparent"
-              translucent
             />
           ) : null}
           {playerBody}
@@ -99,8 +97,6 @@ export default function CopyrightFreeSongModal(props: CopyrightFreeSongModalProp
         >
           <StatusBar
             barStyle="light-content"
-            backgroundColor="transparent"
-            translucent
           />
           <View style={{ flex: 1, backgroundColor: "#07110F" }}>{playerBody}</View>
         </Modal>

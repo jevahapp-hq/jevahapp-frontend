@@ -171,7 +171,7 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   tapTarget: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     bottom: COMMENT_PEEK_HUD_STRIP,
   },
   seekWrap: {

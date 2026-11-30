@@ -1,19 +1,12 @@
-
-
-
-
-
-
-
-
-
-
-import MaterialIcons from '@expo/vector-icons/MaterialIcons';
-import React from 'react';
-import { StatusBar, Text, TouchableOpacity, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
-import { Fonts } from '../../src/shared/theme/fonts';
-import { safeGoBack } from '../../src/shared/navigation/safeGoBack';
+import { Feather, Ionicons } from "@expo/vector-icons";
+import React from "react";
+import { StatusBar, Text, TouchableOpacity, View } from "react-native";
+import {
+  initialWindowMetrics,
+  useSafeAreaInsets,
+} from "react-native-safe-area-context";
+import { safeGoBack } from "../../src/shared/navigation/safeGoBack";
+import { JAKARTA } from "../../utils/responsive";
 
 interface AuthHeaderProps {
   title?: string;
@@ -24,14 +17,24 @@ interface AuthHeaderProps {
   rightComponent?: React.ReactNode;
 }
 
-export default function AuthHeader({ 
-  title, 
-  showCancel = true, 
+const SIDE = 40;
+const ROW = 48;
+
+/**
+ * Back, title, and cancel on one row. The top inset is applied once so the
+ * bar sits in the same place on notched and flat phones.
+ */
+export default function AuthHeader({
+  title,
+  showCancel = true,
   showBack = true,
   onBackPress,
   onCancelPress,
-  rightComponent
+  rightComponent,
 }: AuthHeaderProps) {
+  const insets = useSafeAreaInsets();
+  const topInset = insets.top || initialWindowMetrics?.insets.top || 0;
+
   const handleBackPress = () => {
     if (onBackPress) {
       onBackPress();
@@ -49,62 +52,67 @@ export default function AuthHeader({
   };
 
   return (
-    <SafeAreaView 
-      className="w-full" 
-      edges={['top']}
-      style={{ backgroundColor: 'white' }}
-    >
-      {/* Status Bar Configuration */}
-      <StatusBar 
-        barStyle="dark-content" 
-        backgroundColor="transparent" 
-        translucent={true}
-      />
-      
-      {/* Header Container */}
-      <View className="w-full bg-white border-b border-gray-100">
-        <View className="flex-row items-center justify-between w-full px-4 py-3" style={{ paddingTop: 20 }}>
-          {/* Left Side - Back Button */}
-          <View className="w-10 h-10 items-center justify-center">
-            {showBack ? (
-              <TouchableOpacity 
-                onPress={handleBackPress}
-                className="w-10 h-10 items-center justify-center rounded-full bg-gray-50"
-                activeOpacity={0.7}
-              >
-                <MaterialIcons name="arrow-back" size={20} color="#3B3B3B" />
-              </TouchableOpacity>
-            ) : null}
-          </View>
+    <View style={{ backgroundColor: "white", paddingTop: topInset }}>
+      <StatusBar barStyle="dark-content" />
+      <View
+        style={{
+          height: ROW,
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 16,
+        }}
+      >
+        <View style={{ width: SIDE, height: SIDE, justifyContent: "center" }}>
+          {showBack ? (
+            <TouchableOpacity
+              onPress={handleBackPress}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Back"
+            >
+              <Ionicons name="arrow-back" size={22} color="#111111" />
+            </TouchableOpacity>
+          ) : null}
+        </View>
 
-          {/* Center - Title */}
-          <View className="flex-1 items-center">
-            {title ? (
-              <Text
-                className="text-[17px] text-[#3B3B3B] text-center"
-                style={{ fontFamily: Fonts.bold }}
-              >
-                {title}
-              </Text>
-            ) : null}
-          </View>
+        <Text
+          numberOfLines={1}
+          style={{
+            flex: 1,
+            textAlign: "center",
+            fontFamily: JAKARTA.semibold,
+            fontSize: 17,
+            lineHeight: 22,
+            color: "#3B3B3B",
+          }}
+        >
+          {title}
+        </Text>
 
-          {/* Right Side - Cancel Button or Custom Component */}
-          <View className="w-10 h-10 items-center justify-center">
-            {rightComponent ? (
-              rightComponent
-            ) : showCancel ? (
-              <TouchableOpacity 
-                onPress={handleCancelPress}
-                className="w-10 h-10 items-center justify-center rounded-full bg-gray-50"
-                activeOpacity={0.7}
-              >
-                <MaterialIcons name="close" size={20} color="#3B3B3B" />
-              </TouchableOpacity>
-            ) : null}
-          </View>
+        <View
+          style={{
+            width: SIDE,
+            height: SIDE,
+            alignItems: "flex-end",
+            justifyContent: "center",
+          }}
+        >
+          {rightComponent ? (
+            rightComponent
+          ) : showCancel ? (
+            <TouchableOpacity
+              onPress={handleCancelPress}
+              activeOpacity={0.7}
+              hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+              accessibilityRole="button"
+              accessibilityLabel="Cancel"
+            >
+              <Feather name="x" size={22} color="#111111" />
+            </TouchableOpacity>
+          ) : null}
         </View>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }

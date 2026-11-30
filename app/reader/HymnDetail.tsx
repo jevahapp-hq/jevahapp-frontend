@@ -34,7 +34,7 @@ export default function HymnDetail() {
   }, [id]);
 
   const header = useMemo(() => {
-    if (!hymn) return null;
+    if (!hymn) return undefined;
     return (
       <View style={{ paddingHorizontal: 16, paddingTop: 12 }}>
         <Text

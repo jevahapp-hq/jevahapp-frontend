@@ -1,6 +1,6 @@
 import type { VideoPlayer } from "expo-video";
 import { useCallback, useRef, type MutableRefObject } from "react";
-import { ViewToken } from "react-native";
+import type { ListViewToken as ViewToken } from "react-native";
 import { useGlobalVideoStore } from "@/store/useGlobalVideoStore";
 import { useReelsStore } from "@/store/useReelsStore";
 import {

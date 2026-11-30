@@ -176,10 +176,10 @@ export default function AllLibrary({ contentType }: { contentType?: string }) {
     <View className="flex-1 justify-center items-center py-10">
       <Ionicons name="bookmark-outline" size={48} color="#98A2B3" />
       <Text className="text-[#98A2B3] text-lg font-jakarta-medium mt-4">
-        No saved content yet
+        Nothing in your library yet
       </Text>
       <Text className="text-[#D0D5DD] text-sm font-jakarta text-center mt-2 px-6">
-        Content you save will appear here for easy access
+        Content you upload and content you save will appear here
       </Text>
     </View>
   );

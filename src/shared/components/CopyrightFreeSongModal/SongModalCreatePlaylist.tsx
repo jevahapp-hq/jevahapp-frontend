@@ -13,6 +13,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import { UI_CONFIG } from "@/shared/constants";
 
@@ -38,7 +39,7 @@ export function SongModalCreatePlaylist({
   onCancel,
 }: SongModalCreatePlaylistProps) {
   const [keyboardHeight, setKeyboardHeight] = useState(0);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
 
   useEffect(() => {
     const showEvent = Platform.OS === "ios" ? "keyboardWillShow" : "keyboardDidShow";

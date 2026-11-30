@@ -51,7 +51,7 @@ export function UploadProgressModal({
           ) : null}
 
           {uploadState.status === "verifying" && progress < 90 ? (
-            <Text style={styles.hint}>This may take 10–30 seconds</Text>
+            <Text style={styles.hint}>This finishes in the background</Text>
           ) : null}
         </View>
       </View>

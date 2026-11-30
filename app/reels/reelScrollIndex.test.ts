@@ -40,7 +40,7 @@ test("player keys follow the media id, not the title", () => {
     reelVideoKey({ _id: "abc", title: "One" } as { _id: string }, 3),
     "reel-abc"
   );
-  assert.equal(reelVideoKey({ title: "One" }, 3), "reel-index-3");
+  assert.equal(reelVideoKey({ title: "One" } as { _id?: string }, 3), "reel-index-3");
 });
 
 const cellHeight = 800;

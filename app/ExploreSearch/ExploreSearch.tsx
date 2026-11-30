@@ -32,6 +32,7 @@ import {
     getTrendingSearches,
     removeFromSearchHistory
 } from "../utils/searchHistoryUtils";
+import { nameFromUserLike } from "@/shared/author";
 import { getDisplayName } from "../utils/userValidation";
 
 export default function ExploreSearch() {
@@ -90,7 +91,7 @@ export default function ExploreSearch() {
 
   // Transform unified search item to MediaItem format
   const transformSearchItem = (item: UnifiedSearchItem): MediaItem => {
-    return {
+    const mapped = {
       _id: item._id || item.id,
       title: item.title,
       description: item.description || "",
@@ -113,6 +114,7 @@ export default function ExploreSearch() {
       isInLibrary: item.isInLibrary || false,
       isPublicDomain: item.isPublicDomain || false,
     };
+    return mapped as unknown as MediaItem;
   };
 
   // Debounced search effect
@@ -232,7 +234,7 @@ export default function ExploreSearch() {
     await playOrToggleTrack({
       id: String(itemId),
       title: item.title || "Audio",
-      artist: String(item.speaker || item.uploadedBy || ""),
+      artist: item.speaker || nameFromUserLike(item.uploadedBy) || "",
       audioUrl: fileUrl,
       thumbnailUrl:
         typeof item.thumbnailUrl === "string"
@@ -265,7 +267,10 @@ export default function ExploreSearch() {
       pathname: "/reels/Reelsviewscroll",
       params: {
         title: item.title,
-        speaker: item.speaker || item.uploadedBy || getDisplayName(item.speaker, item.uploadedBy),
+        speaker:
+          item.speaker ||
+          nameFromUserLike(item.uploadedBy) ||
+          getDisplayName(item.speaker),
         timeAgo: item.timeAgo || new Date(item.createdAt).toLocaleDateString(),
         views: String(item.viewCount || 0),
         sheared: String(item.sheared || 0),

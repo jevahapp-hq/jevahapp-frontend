@@ -104,7 +104,6 @@ export function VideoCardFooter({
             viewCount={viewCount}
             liked={!!userLikeState}
             likeCount={likeCount}
-            likeBurstKey={likeBurstKey}
             likeColor="#D22A2A"
             onLike={() => {
               if (!userLikeState) setLikeBurstKey((k) => k + 1);

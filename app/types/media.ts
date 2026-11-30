@@ -1,31 +1,9 @@
+import type { MediaItem as SharedMediaItem } from "../../src/shared/types";
+
 // Define interface for media items
-export interface MediaItem {
-  _id?: string;
-  contentType: string;
-  fileUrl: string;
-  title: string;
-  speaker?: string;
-  uploadedBy?: string;
-  description?: string;
+export interface MediaItem extends SharedMediaItem {
   enhancedDescription?: string; // NEW: AI-generated enhanced description
   bibleVerses?: string[]; // NEW: Array of Bible verse references
-  createdAt: string;
-  speakerAvatar?: string | number | { uri: string };
-  views?: number;
-  sheared?: number;
-  saved?: number;
-  comment?: number;
-  favorite?: number;
-  imageUrl?: string | { uri: string };
-  category?: string; // NEW: Content category
-  authorInfo?: {
-    // NEW: Enhanced author information
-    _id: string;
-    firstName: string;
-    lastName: string;
-    fullName: string;
-    avatar?: string;
-  };
 }
 
 export interface VideoCardProps {

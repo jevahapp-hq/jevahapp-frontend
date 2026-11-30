@@ -245,7 +245,7 @@ export function alignUnread(
   const nextUnread = Math.max(0, unread);
   const stats = snapshot.stats
     ? { ...snapshot.stats, unread: nextUnread }
-    : emptyStats(nextUnread, snapshot.stats?.total ?? nextUnread);
+    : emptyStats(nextUnread, nextUnread);
 
   if (!snapshot.list?.pages?.length) {
     return { list: snapshot.list, stats };
@@ -422,7 +422,7 @@ export function applyMarkRead(
   const unread = Math.max(0, getUnreadCount(snapshot) - 1);
   const stats = snapshot.stats
     ? { ...snapshot.stats, unread }
-    : emptyStats(unread, snapshot.stats?.total ?? unread);
+    : emptyStats(unread, unread);
 
   return {
     changed: true,
@@ -473,7 +473,7 @@ export function applyMarkAllRead(snapshot: NotificationSnapshot): PatchResult {
   }));
   const stats = snapshot.stats
     ? { ...snapshot.stats, unread: 0 }
-    : emptyStats(0, snapshot.stats?.total ?? 0);
+    : emptyStats(0, 0);
 
   return {
     changed: true,

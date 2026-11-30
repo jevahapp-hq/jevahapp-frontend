@@ -7,6 +7,7 @@ export interface BaseEntity {
 
 // Media item interface - matches the original AllContentTikTok interface
 export interface MediaItem extends BaseEntity {
+  id?: string;
   contentType: string;
   fileUrl: string;
   title: string;
@@ -46,12 +47,14 @@ export interface MediaItem extends BaseEntity {
     _id: string;
     firstName: string;
     lastName: string;
+    fullName?: string;
     avatar?: string;
   };
   author?: {
     _id: string;
     firstName: string;
     lastName: string;
+    fullName?: string;
     avatar?: string;
   };
   viewCount?: number;
@@ -66,7 +69,7 @@ export interface MediaItem extends BaseEntity {
   hasBookmarked?: boolean;
   hasViewed?: boolean;
   hasShared?: boolean;
-  moderationStatus?: "approved" | "under_review" | "rejected";
+  moderationStatus?: "approved" | "under_review" | "pending" | "rejected";
   /** Kept so a live post is not labeled under review when a review field is stale. */
   publicationState?: string | null;
   isHidden?: boolean;
@@ -86,7 +89,6 @@ export interface MediaItem extends BaseEntity {
     imageMaxEdge?: number;
   };
   category?: string[];
-  userId?: string;
   artistName?: string;
 }
 

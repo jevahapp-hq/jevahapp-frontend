@@ -1,7 +1,7 @@
 type ReleasablePlayer = {
   pause?: () => void;
   destroy?: () => void;
-  remove?: () => void;
+  remove?: (...args: never[]) => void;
   release?: () => void;
   clearLockScreenControls?: () => void;
 };

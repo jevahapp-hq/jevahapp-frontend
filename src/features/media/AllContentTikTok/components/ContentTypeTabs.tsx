@@ -4,7 +4,8 @@ import {
     ScrollView,
     Text,
     TouchableOpacity,
-    View
+    View,
+    type ScrollViewInstance,
 } from "react-native";
 import {
     getResponsiveBorderRadius,
@@ -31,7 +32,7 @@ export const ContentTypeTabs: React.FC<ContentTypeTabsProps> = ({
     activeTab,
     onTabChange,
 }) => {
-    const scrollViewRef = useRef<ScrollView>(null);
+    const scrollViewRef = useRef<ScrollViewInstance>(null);
     const buttonLayouts = useRef<{ [key: string]: { x: number; width: number } }>({});
 
     // Scroll to selected category button when category changes

@@ -3,6 +3,7 @@
  */
 import { Ionicons } from "@expo/vector-icons";
 import React, { useCallback } from "react";
+import { ReelHeartIcon } from "../../icons/reelRailIcons";
 import { StyleSheet, Text, View } from "react-native";
 import { InstantPressable } from "../InstantPressable";
 import Animated, {
@@ -28,6 +29,9 @@ export type LikeHeartButtonProps = {
   compact?: boolean;
   /** Fire on touch-down so the heart responds as the finger lands. */
   pressOnTouchDown?: boolean;
+  /** Stroke heart used on reels. Feed cards keep the filled Ionicons heart. */
+  glyph?: "filled" | "stroke";
+  countFontSize?: number;
 };
 
 export function LikeHeartButton({
@@ -42,6 +46,8 @@ export function LikeHeartButton({
   showCount = true,
   compact = false,
   pressOnTouchDown = true,
+  glyph = "filled",
+  countFontSize,
 }: LikeHeartButtonProps) {
   const { scale, burst, playLike, playUnlike } = useLikeHeartAnimation();
 
@@ -94,11 +100,15 @@ export function LikeHeartButton({
         />
         <LikeBurst progress={burst} color={likedColor} size={Math.round(size * 0.42)} />
         <Animated.View style={heartStyle}>
-          <Ionicons
-            name={liked ? "heart" : "heart-outline"}
-            size={size}
-            color={color}
-          />
+          {glyph === "stroke" ? (
+            <ReelHeartIcon size={size} color={color} filled={liked} />
+          ) : (
+            <Ionicons
+              name={liked ? "heart" : "heart-outline"}
+              size={size}
+              color={color}
+            />
+          )}
         </Animated.View>
       </View>
       {showCount ? (
@@ -106,7 +116,7 @@ export function LikeHeartButton({
           style={[
             styles.count,
             isVertical ? styles.countBelow : styles.countBeside,
-            { color: labelColor },
+            { color: labelColor, fontSize: countFontSize ?? 10 },
             isVertical ? styles.countShadow : null,
           ]}
           pointerEvents="none"
@@ -150,7 +160,7 @@ const styles = StyleSheet.create({
     marginLeft: 4,
   },
   countBelow: {
-    marginTop: 2,
+    marginTop: 4,
   },
   countShadow: {
     textShadowColor: "rgba(0, 0, 0, 0.5)",

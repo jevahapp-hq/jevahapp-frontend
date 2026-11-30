@@ -1,12 +1,23 @@
 import { useRouter } from "expo-router";
+import { useSyncExternalStore } from "react";
 import { useUserProfile } from "../hooks/useUserProfile";
 import { useNotificationBadge } from "../hooks/useNotifications";
+import {
+  getBackgroundUploadSnapshot,
+  subscribeBackgroundUpload,
+} from "../../src/shared/upload/backgroundUploadIndicator";
 import MobileHeader from "./MobileHeader";
+import { UploadPercentRing } from "./UploadPercentRing";
 
 export default function Header() {
   const { user, loading, getAvatarUrl, error } = useUserProfile();
   const { unreadCount, loading: notifLoading } = useNotificationBadge();
   const router = useRouter();
+  const upload = useSyncExternalStore(
+    subscribeBackgroundUpload,
+    getBackgroundUploadSnapshot,
+    getBackgroundUploadSnapshot
+  );
 
   // Helper function to normalize section value
   const normalizeSection = (section: string | undefined | null): string => {
@@ -48,8 +59,8 @@ export default function Header() {
       user={
         user
           ? {
-              firstName: user.firstName,
-              lastName: user.lastName,
+              firstName: user.firstName || "",
+              lastName: user.lastName || "",
               avatar: getAvatarUrl(user) || undefined,
               section: normalizeSection(user.section),
               isOnline: true,
@@ -64,6 +75,9 @@ export default function Header() {
           : undefined
       }
       rightActions={rightActions}
+      rightLeading={
+        upload.pending ? <UploadPercentRing progress={upload.progress} /> : null
+      }
     />
   );
 }

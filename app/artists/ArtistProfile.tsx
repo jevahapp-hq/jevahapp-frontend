@@ -195,7 +195,7 @@ export default function ArtistProfileScreen() {
               <View style={{ paddingVertical: 16 }}>
                 <ActivityIndicator color="#0A332D" />
               </View>
-            ) : null
+            ) : undefined
           }
           ListHeaderComponent={
             <View style={{ alignItems: "center", padding: 24 }}>

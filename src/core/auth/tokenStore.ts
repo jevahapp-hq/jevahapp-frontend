@@ -14,21 +14,32 @@ async function secureStore() {
  * JWTs live in SecureStore only. Legacy AsyncStorage copies are migrated
  * once, then deleted so they cannot land in Android Auto Backup.
  */
+async function readSecureJwt(): Promise<string | null> {
+  const SecureStore = await secureStore();
+  if (typeof SecureStore.getItemAsync !== "function") return null;
+  return (await SecureStore.getItemAsync(SECURE_JWT_KEY)) || null;
+}
+
 export async function getAuthToken(): Promise<string | null> {
   const cached = peekAuthToken();
-  if (cached !== undefined) return cached;
+  // A saved token can be returned immediately. A cached `null` means a
+  // finished read found nothing. `undefined` means Android Keystore has
+  // not answered yet — do not treat that as logged out.
+  if (typeof cached === "string" && cached) return cached;
 
   try {
-    const SecureStore = await secureStore();
-    if (typeof SecureStore.getItemAsync === "function") {
-      const secure = await SecureStore.getItemAsync(SECURE_JWT_KEY);
-      if (secure) {
-        cacheAuthToken(secure);
-        return secure;
-      }
+    let secure = await readSecureJwt();
+    if (!secure && cached === undefined) {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      secure = await readSecureJwt();
+    }
+    if (secure) {
+      cacheAuthToken(secure);
+      return secure;
     }
   } catch {
-    // SecureStore unavailable (web / Expo Go quirks)
+    // Keystore not ready. Leave memory unset so the next call tries again.
+    return null;
   }
 
   try {
@@ -43,7 +54,7 @@ export async function getAuthToken(): Promise<string | null> {
     // ignore
   }
 
-  cacheAuthToken(null);
+  if (cached === undefined) cacheAuthToken(null);
   return null;
 }
 

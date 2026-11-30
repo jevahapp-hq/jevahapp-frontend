@@ -412,7 +412,7 @@ export default function PrayerWallScreen() {
       <SafeAreaView
         style={{ flex: 1, backgroundColor: "#FCFCFD", paddingTop: 20 }}
       >
-        <StatusBar barStyle="dark-content" backgroundColor="#FCFCFD" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Custom Header */}
         <View style={styles.header}>
@@ -526,7 +526,7 @@ export default function PrayerWallScreen() {
                 <View style={styles.footerLoader}>
                   <ActivityIndicator size="small" color="#DF930E" />
                 </View>
-              ) : null
+              ) : undefined
             }
             renderItem={({ item, index }) => {
               return (

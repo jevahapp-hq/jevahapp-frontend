@@ -15,9 +15,7 @@ const GRID_ROWS = 3;
  */
 export default function LibraryTabSkeleton() {
   const pagePad = getResponsiveSpacing(16, 20, 24, 32);
-  const railPadV = getResponsiveSpacing(12, 16, 20, 24);
-  const railMarginTop = getResponsiveSpacing(20, 24, 28, 32);
-  const chipGap = getResponsiveSpacing(4, 6, 8, 10);
+  const chipGap = 4;
 
   return (
     <View style={styles.root}>
@@ -41,16 +39,16 @@ export default function LibraryTabSkeleton() {
         <View
           style={{
             flexDirection: "row",
-            paddingVertical: railPadV,
-            marginTop: railMarginTop,
+            alignItems: "center",
+            height: 40,
           }}
         >
           {CHIP_WIDTHS.map((w, i) => (
             <Skeleton
               key={i}
-              width={w}
-              height={44}
-              borderRadius={8}
+              width={Math.round(w * 0.72)}
+              height={25}
+              borderRadius={12}
               style={{ marginHorizontal: chipGap }}
             />
           ))}
@@ -73,7 +71,7 @@ export default function LibraryTabSkeleton() {
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: "#FFFFFF" },
   title: { marginTop: 48 },
-  rail: { backgroundColor: "#FCFCFD" },
+  rail: { backgroundColor: "#FCFCFD", marginTop: 8 },
   grid: {
     flex: 1,
     width: "100%",

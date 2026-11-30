@@ -10,6 +10,7 @@ import {
   TextInput,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from "react-native";
 import AuthHeader from "../components/AuthHeader";
 import { communityAPI } from "../utils/communityAPI";
@@ -60,10 +61,10 @@ export default function PostAPrayer() {
     "And this is the confidence that we have toward Him, that if we ask anything according to His will, He hears us."
   );
   const [verseReference, setVerseReference] = useState("1 John 5:14");
-  const textInputRef = useRef<TextInput | null>(null);
-  const scallopedTextInputRef = useRef<TextInput | null>(null);
-  const verseTextInputRef = useRef<TextInput | null>(null);
-  const verseReferenceInputRef = useRef<TextInput | null>(null);
+  const textInputRef = useRef<TextInputInstance | null>(null);
+  const scallopedTextInputRef = useRef<TextInputInstance | null>(null);
+  const verseTextInputRef = useRef<TextInputInstance | null>(null);
+  const verseReferenceInputRef = useRef<TextInputInstance | null>(null);
 
   // Check if we're in edit mode and initialize with existing prayer data
   useEffect(() => {

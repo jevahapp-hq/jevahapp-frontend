@@ -78,7 +78,9 @@ export async function handleUploadHttpError(params: {
 
     // completed, still processing, or unconfirmed after a proxy timeout.
     // The write often committed. Saying "failed, retry" is how duplicates get posted.
-    await onLateSuccess?.(outcome.mediaId);
+    await onLateSuccess?.(
+      outcome.status === "completed" ? outcome.mediaId : undefined
+    );
     return true;
   }
 

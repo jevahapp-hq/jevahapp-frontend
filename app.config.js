@@ -32,9 +32,8 @@ const androidBuildArchs =
 
 export default {
   expo: {
-    // Display name is always "Jevah App". Lite only changes package id / packaging
-    // for 32-bit phones — not the home-screen label.
-    name: "Jevah App",
+    // Lite only changes the package id. The home-screen name stays Jevah.
+    name: "Jevah",
     slug: "jevah-app",
     version: "1.0.2",
     orientation: "portrait",

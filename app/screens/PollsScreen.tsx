@@ -10,6 +10,7 @@ import {
   FlatList,
   Modal,
   StatusBar,
+  StyleSheet,
   Text,
   TouchableOpacity,
   View,
@@ -308,7 +309,7 @@ export default function PollsScreen() {
       style={[styles.container, { transform: [{ translateX: slideAnim }] }]}
     >
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FCFCFD" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Header */}
         <View style={styles.header}>
@@ -399,7 +400,7 @@ export default function PollsScreen() {
                 <View style={styles.footerLoader}>
                   <ActivityIndicator size="small" color="#DF930E" />
                 </View>
-              ) : null
+              ) : undefined
             }
             contentContainerStyle={{ paddingBottom: 100 }}
             renderItem={({ item }) => renderPoll(item)}
@@ -452,7 +453,7 @@ export default function PollsScreen() {
   );
 }
 
-const styles = {
+const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: "#FCFCFD",
@@ -477,9 +478,6 @@ const styles = {
     fontWeight: "bold" as const,
     color: "#000",
     fontFamily: "PlusJakartaSans-Bold",
-  },
-  filterButton: {
-    padding: 8,
   },
   createButton: {
     padding: 8,
@@ -786,4 +784,4 @@ const styles = {
   closeButton: {
     padding: 4,
   },
-};
+});

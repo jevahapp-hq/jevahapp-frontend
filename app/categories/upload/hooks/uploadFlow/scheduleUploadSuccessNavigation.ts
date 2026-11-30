@@ -1,6 +1,6 @@
 import type { MutableRefObject } from "react";
 import type { QueryClient } from "@tanstack/react-query";
-import type { Router } from "expo-router";
+import type { ImperativeRouter } from "expo-router";
 import { rememberOwnUpload } from "../../../../../src/shared/media/ownUploads";
 import { syncApprovalEmails } from "../../../../../src/shared/notifications/approvalEmail";
 import type { MediaItem } from "../../../../../src/shared/types";
@@ -70,7 +70,7 @@ export function scheduleSeekableMediaPoll(params: {
 }
 
 export function scheduleUploadSuccessNavigation(params: {
-  router: Router;
+  router: ImperativeRouter;
   queryClient: QueryClient;
   selectedType: string;
   feedItem: MediaItem;
@@ -84,6 +84,8 @@ export function scheduleUploadSuccessNavigation(params: {
     ReturnType<typeof setTimeout> | null
   >;
   onReadyNavigate?: (navigateToFeed: () => void) => void;
+  /** User is already on Home. Keep writing the post into the feed, skip the dialog. */
+  alreadyOnHome?: boolean;
 }) {
   const {
     router,
@@ -96,18 +98,23 @@ export function scheduleUploadSuccessNavigation(params: {
     setUploadResult,
     successNavigateTimeoutRef,
     onReadyNavigate,
+    alreadyOnHome,
   } = params;
 
-  setLoading(false);
+  if (!alreadyOnHome) {
+    setLoading(false);
+  }
 
   const stillProcessing =
     feedItem.processingStatus !== "ready" || !(Number(feedItem.duration) > 0);
 
-  setUploadState({
-    status: "success",
-    progress: 100,
-    message: "Successfully posted",
-  });
+  if (!alreadyOnHome) {
+    setUploadState({
+      status: "success",
+      progress: 100,
+      message: "Successfully posted",
+    });
+  }
 
   rememberOwnUpload(feedItem);
   const uploadedBy = feedItem.uploadedBy;
@@ -162,6 +169,11 @@ export function scheduleUploadSuccessNavigation(params: {
       },
     });
   };
+
+  if (alreadyOnHome) {
+    resetForm();
+    return;
+  }
 
   setUploadResult(buildSuccessResult());
   onReadyNavigate?.(navigateToFeed);

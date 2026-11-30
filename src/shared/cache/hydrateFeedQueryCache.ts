@@ -35,7 +35,7 @@ export function hydrateFeedQueryCache(queryClient: QueryClient): void {
     const page =
       getFeedPageSync(contentType, useAuth) ||
       (contentType === "ALL" ? getRqFeedSeedSync() : null);
-    if (!shouldSeedFeedPage(page?.media)) continue;
+    if (!page || !shouldSeedFeedPage(page.media)) continue;
     const media = paintAuthorsFromCache(page.media);
     syncMediaStatsToInteractionStore(media);
 

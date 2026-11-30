@@ -9,6 +9,7 @@ import {
   TextStyle,
   TouchableOpacity,
   View,
+  type TextInputInstance,
 } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -24,9 +25,13 @@ import authService from "../services/authService";
 import { pickAuthSession } from "../utils/pickAuthSession";
 import { storeSessionToken } from "../utils/sessionAuth";
 import {
-  clearPendingSignup,
+  authErrorMessage,
+  clearPendingSignupAsync,
   fillVerificationBoxes,
+  isAlreadyVerifiedMessage,
+  loadPendingSignup,
   normalizeVerificationCode,
+  readPendingSignupProfileSync,
   resolveSignupCredentials,
   shouldLoginAfterVerifyFailure,
 } from "../utils/pendingSignup";
@@ -43,13 +48,30 @@ export default function CodeVerification() {
   const [failureText, setFailureText] = useState("Invalid code");
 
   const dropdownAnim = useRef(new RNAnimated.Value(-200)).current;
-  const credentials = resolveSignupCredentials(params as Record<string, unknown>);
-  const emailAddress = credentials.email;
-  const password = credentials.password;
+  const initialCredentials = resolveSignupCredentials(
+    params as Record<string, unknown>
+  );
+  const syncedProfile = readPendingSignupProfileSync();
+  const [emailAddress, setEmailAddress] = useState(
+    initialCredentials.email || syncedProfile?.email || ""
+  );
+  const [password, setPassword] = useState(initialCredentials.password);
 
   // Refs to control focus across code inputs
-  const inputsRef = useRef<Array<TextInput | null>>([]);
+  const inputsRef = useRef<Array<TextInputInstance | null>>([]);
   const verifyLock = useRef(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    void loadPendingSignup().then((stored) => {
+      if (cancelled || !stored?.email) return;
+      setEmailAddress(stored.email);
+      if (stored.password) setPassword(stored.password);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const FLOOR_Y = 280;
   const FINAL_REST_Y = 70;
@@ -158,8 +180,11 @@ export default function CodeVerification() {
         "Email verified",
         "Your email is verified. Please sign in to continue."
       );
-      clearPendingSignup();
-      router.replace("/auth/login");
+      await clearPendingSignupAsync();
+      router.replace({
+        pathname: "/auth/login",
+        params: { emailAddress },
+      });
       return;
     }
 
@@ -185,13 +210,16 @@ export default function CodeVerification() {
       useInteractionStore.getState().clearCache();
     } catch {}
 
-    clearPendingSignup();
+    await clearPendingSignupAsync();
     triggerBounceDrop("success");
   };
 
   const tryLoginAfterVerify = async () => {
-    if (!password) return { token: null as string | null, user: null as any };
-    const loginResult = await authService.login(emailAddress, password);
+    const stored = await loadPendingSignup();
+    const email = emailAddress || stored?.email || "";
+    const pass = password || stored?.password || "";
+    if (!pass || !email) return { token: null as string | null, user: null as any };
+    const loginResult = await authService.login(email, pass);
     const loginSession = pickAuthSession(loginResult.data);
     return {
       token: loginResult.success ? loginSession.token : null,
@@ -203,9 +231,14 @@ export default function CodeVerification() {
     if (verifyLock.current) return;
     verifyLock.current = true;
     setIsVerifying(true);
+    const stored = await loadPendingSignup();
+    const email = emailAddress || stored?.email || "";
+    const pass = password || stored?.password || "";
+    if (email && email !== emailAddress) setEmailAddress(email);
+    if (pass && pass !== password) setPassword(pass);
     const code = normalizeVerificationCode(codeArray.join(""));
 
-    if (!emailAddress) {
+    if (!email) {
       triggerBounceDrop("failure", "Missing email. Go back and sign up again.");
       setIsVerifying(false);
       verifyLock.current = false;
@@ -220,7 +253,7 @@ export default function CodeVerification() {
     }
 
     try {
-      const result = await authService.verifyEmailCode(emailAddress, code);
+      const result = await authService.verifyEmailCode(email, code);
       const verifyMessage =
         result.data?.message || result.error || "";
 
@@ -280,10 +313,18 @@ export default function CodeVerification() {
   const handleResend = async () => {
     setIsResending(true);
     try {
-      console.log("🔍 Resending email verification for:", emailAddress);
+      const stored = await loadPendingSignup();
+      const email = emailAddress || stored?.email || "";
+      if (!email) {
+        Alert.alert(
+          "Missing email",
+          "Go back and enter the email you used to sign up."
+        );
+        return;
+      }
+      console.log("🔍 Resending email verification for:", email);
 
-      // Use authService for resending email verification
-      const result = await authService.resendEmailVerification(emailAddress);
+      const result = await authService.resendEmailVerification(email);
       console.log("✅ Resend email verification result:", result);
 
       if (result.success) {
@@ -294,7 +335,19 @@ export default function CodeVerification() {
           "A new verification code has been sent to your email. Use the latest code."
         );
       } else {
-        const errorMessage = result.data?.message || "Try again later.";
+        const errorMessage = authErrorMessage(result) || "Try again later.";
+        if (isAlreadyVerifiedMessage(errorMessage)) {
+          await clearPendingSignupAsync();
+          Alert.alert(
+            "Email already verified",
+            "Sign in with your password."
+          );
+          router.replace({
+            pathname: "/auth/login",
+            params: { emailAddress: email },
+          });
+          return;
+        }
         triggerBounceDrop("failure", errorMessage);
         Alert.alert("Resend Failed", errorMessage);
       }
@@ -335,7 +388,11 @@ export default function CodeVerification() {
   return (
     <View style={{ flex: 1, backgroundColor: "#FFFFFF", alignItems: "center" }}>
       <View className="w-[370px] mt-6">
-        <AuthHeader title="Code Verification" />
+        <AuthHeader
+          title="Code Verification"
+          showCancel={false}
+          onBackPress={() => router.replace("/auth/login")}
+        />
       </View>
 
       <RNAnimated.View
@@ -360,7 +417,7 @@ export default function CodeVerification() {
           Verify with code
         </Text>
         <Text className="mt-2 text-base text-[#1D2939]">
-          Enter the 6-character code we sent to {emailAddress}
+          Enter the 6-character code we sent to {emailAddress || "your email"}
         </Text>
       </View>
 
@@ -420,6 +477,21 @@ export default function CodeVerification() {
           </Text>
         </TouchableOpacity>
       </View>
+
+      <TouchableOpacity
+        onPress={() => {
+          void clearPendingSignupAsync().then(() => {
+            router.replace("/auth/signup");
+          });
+        }}
+        style={{ marginTop: 28 }}
+        accessibilityRole="button"
+        accessibilityLabel="Use a different email"
+      >
+        <Text style={{ fontSize: 15, fontWeight: "600", color: "#667085" }}>
+          Use a different email
+        </Text>
+      </TouchableOpacity>
     </View>
   );
 }

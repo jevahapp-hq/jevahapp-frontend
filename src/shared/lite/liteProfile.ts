@@ -5,6 +5,7 @@
  */
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Dimensions, PixelRatio, Platform } from "react-native";
+import { FEED_VIDEO_ROW_SIZE } from "../../features/media/video-feed/feedVideoConfig";
 import { appMmkv } from "../cache/mmkvStorage";
 import { isLiteAppBuild } from "../config/appVariant";
 
@@ -255,8 +256,8 @@ export function getLiteListWindow(): {
   const lite = isLiteProfileActive();
   return {
     drawDistance: lite ? 280 : 480,
-    /** Must match FEED_VIDEO_ROW_SIZE or FlashList recaclulates every cell. */
-    estimatedItemSize: 552,
+    /** Must match FEED_VIDEO_ROW_SIZE or FlashList recalculates every cell on the first scroll. */
+    estimatedItemSize: FEED_VIDEO_ROW_SIZE,
   };
 }
 

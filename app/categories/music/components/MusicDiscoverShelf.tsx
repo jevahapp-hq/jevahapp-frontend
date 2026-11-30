@@ -5,6 +5,7 @@ import {
   NativeSyntheticEvent,
   ScrollView,
   View,
+  type ScrollViewInstance,
 } from "react-native";
 import Animated, {
   Easing,
@@ -37,7 +38,7 @@ export function MusicDiscoverShelf({
   const expandedHeight = DISCOVER_CARD_HEIGHT + 28;
   const lastIndex = discoverCards.length - 1;
 
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ScrollViewInstance>(null);
   const indexRef = useRef(0);
   const draggingRef = useRef(false);
   const hiddenRef = useRef(false);

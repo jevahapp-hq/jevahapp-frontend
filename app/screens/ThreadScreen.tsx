@@ -202,7 +202,7 @@ Through your prayers and the peace that came over me, I was able to make the rig
       style={[styles.container, { transform: [{ translateX: slideAnim }] }]}
     >
       <SafeAreaView style={styles.safeArea}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FCFCFD" />
+        <StatusBar barStyle="dark-content" />
 
         {/* Header */}
         <View style={styles.header}>

@@ -53,10 +53,6 @@ export function supportsFullScreenPlayer(source?: Source): boolean {
  * Catalog music and feed audio sermons play on their own page.
  * The floating card stays for hymns and ebook read-aloud only.
  */
-export function shouldHideMiniPlayerForTrack(source?: Source): boolean {
-  return (
-    source === "copyright-free" ||
-    source === "library" ||
-    source === "feed"
-  );
+export function shouldHideMiniPlayerForTrack(_source?: Source): boolean {
+  return false;
 }

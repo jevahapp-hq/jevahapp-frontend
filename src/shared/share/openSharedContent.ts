@@ -1,9 +1,8 @@
+import type { ImperativeRouter } from "expo-router";
 import { getMediaById } from "../../core/api/media/feeds";
 import { useReelsStore } from "@/store/useReelsStore";
 
-type RouterLike = {
-  replace: (href: { pathname: string; params: Record<string, string> }) => void;
-};
+type RouterLike = Pick<ImperativeRouter, "replace">;
 
 function launchItem(mediaId: string) {
   return {

@@ -37,7 +37,11 @@ export function useMyGroups() {
         // Handle successful response - even if groups array is empty
         if (response.success) {
           // Handle different response structures
-          const responseData = response.data || {};
+          const responseData: {
+            groups?: Group[];
+            items?: Group[];
+            pagination?: any;
+          } = response.data || {};
           const newGroups = responseData.groups || responseData.items || [];
           const pagination = responseData.pagination || {
             hasMore: false,

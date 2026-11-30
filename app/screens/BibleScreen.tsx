@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { memo, useState } from "react";
 import { View } from "react-native";
 import BibleOnboarding from "../components/BibleOnboarding";
 import BibleReaderScreen from "../components/bible/BibleReaderScreen";
 
-export default function BibleScreen() {
+function BibleScreen() {
   const [showOnboarding, setShowOnboarding] = useState(true);
 
   const handleEnterBible = () => {
@@ -26,3 +26,5 @@ export default function BibleScreen() {
     </View>
   );
 }
+
+export default memo(BibleScreen);

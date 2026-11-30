@@ -1,5 +1,5 @@
 import { useAuth, useUser } from "@clerk/clerk-expo";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 
 import FontAwesome6 from "@expo/vector-icons/FontAwesome6";
 import AsyncStorage from "@react-native-async-storage/async-storage";
@@ -14,10 +14,20 @@ import {
 } from "react-native";
 import { authToast } from "../components/auth/authToastBus";
 import AuthHeader from "../components/AuthHeader";
+import authService from "../services/authService";
 import { loginDebugger } from "../utils/loginDebugger";
+import {
+  authErrorMessage,
+  clearPendingSignup,
+  isPendingVerificationMessage,
+  loadPendingSignup,
+  normalizeAuthEmail,
+  savePendingSignup,
+} from "../utils/pendingSignup";
 import { restoreBackendSessionFromClerk } from "../utils/restoreClerkSession";
 
 export default function LoginScreen() {
+  const params = useLocalSearchParams();
   const { isLoaded, isSignedIn, getToken } = useAuth();
   const { user } = useUser();
   const userRef = useRef(user);
@@ -37,6 +47,7 @@ export default function LoginScreen() {
   const [emailError, setEmailError] = useState("");
   const [passwordError, setPasswordError] = useState("");
   const [isLoading, setIsLoading] = useState(false);
+  const [pendingEmail, setPendingEmail] = useState("");
 
   // Restore email prefs. If a real session or Google/Apple sign-in is still
   // on this phone, leave this form and open Home.
@@ -59,8 +70,19 @@ export default function LoginScreen() {
 
         if (cancelled) return;
 
-        if (storedEmail) {
+        const pending = await loadPendingSignup();
+        if (cancelled) return;
+        if (pending?.email) setPendingEmail(pending.email);
+
+        const routeEmail = Array.isArray(params.emailAddress)
+          ? params.emailAddress[0]
+          : params.emailAddress;
+        if (routeEmail) {
+          setEmailAddress(String(routeEmail));
+        } else if (storedEmail) {
           setEmailAddress(storedEmail);
+        } else if (pending?.email) {
+          setEmailAddress(pending.email);
         }
 
         const rememberFlag = storedRemember === "true";
@@ -189,14 +211,38 @@ export default function LoginScreen() {
           // Non-critical, continue with navigation
         });
 
+        clearPendingSignup();
         // Navigate immediately without waiting for storage
         router.replace("/categories/HomeScreen");
       } else {
         // console.log("❌ Login failed:", result);
         const errorMessage =
+          ("data" in result && authErrorMessage(result)) ||
           ("data" in result && result.data?.message) ||
           result.error ||
           "Invalid email or password";
+        const typedEmail = emailAddress.trim().toLowerCase();
+        const pending = await loadPendingSignup();
+        const samePendingEmail =
+          !!pending?.email &&
+          normalizeAuthEmail(pending.email) === normalizeAuthEmail(typedEmail);
+        if (isPendingVerificationMessage(errorMessage) || samePendingEmail) {
+          await savePendingSignup({
+            email: typedEmail,
+            password,
+            firstName: pending?.firstName || "",
+            lastName: pending?.lastName || "",
+          });
+          if (isPendingVerificationMessage(errorMessage)) {
+            try {
+              await authService.resendEmailVerification(typedEmail);
+            } catch {
+              // The verification screen can resend.
+            }
+          }
+          router.replace("/auth/codeVerification");
+          return;
+        }
         const lower = String(errorMessage).toLowerCase();
         if (
           lower.includes("password") ||
@@ -219,7 +265,7 @@ export default function LoginScreen() {
     } finally {
       setIsLoading(false);
     }
-  }, [emailAddress, password, rememberMe]);
+  }, [emailAddress, password, rememberMe, router]);
 
   const validatePassword = (password: string) => {
     return (
@@ -251,6 +297,18 @@ export default function LoginScreen() {
             Log in to pick up where you left off. Your sermons, playlists, and
             community await.
           </Text>
+          {pendingEmail ? (
+            <TouchableOpacity
+              onPress={() => router.replace("/auth/codeVerification")}
+              className="mt-3"
+              accessibilityRole="button"
+              accessibilityLabel="Finish email verification"
+            >
+              <Text className="font-jakarta-semibold text-[14px] text-[#256E63]">
+                Finish verifying {pendingEmail}
+              </Text>
+            </TouchableOpacity>
+          ) : null}
         </View>
 
         <View className="flex flex-col justify-center mt-6 items-center w-[333px] h-[157px]">

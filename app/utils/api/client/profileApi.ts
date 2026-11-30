@@ -5,6 +5,7 @@ import type { RequestFn } from "./types";
 
 type SettingsResponse<K extends string> = {
   success: boolean;
+  error?: string;
   data: {
     settings: Record<K, boolean>;
     message: string;

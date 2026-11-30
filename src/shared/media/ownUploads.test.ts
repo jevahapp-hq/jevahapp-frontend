@@ -17,7 +17,7 @@ test("keeps a just-uploaded video ahead of the ranked feed", () => {
     title: "New clip",
     contentType: "videos",
     fileUrl: "file:///clip.mp4",
-    createdAt: "2026-09-26T00:00:00.000Z",
+    createdAt: new Date().toISOString(),
     moderationStatus: "under_review",
     uploadedBy: { _id: "owner-1" },
   });

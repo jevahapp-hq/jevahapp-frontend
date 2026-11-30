@@ -101,6 +101,7 @@ export interface MediaItem {
     name?: string;
   };
   viewCount: number;
+  likeCount?: number;
   listenCount: number;
   readCount: number;
   downloadCount: number;
@@ -118,7 +119,7 @@ export interface MediaItem {
   sheared: number;
   comment: number;
   duration?: number; // Duration in seconds from backend — used for progress bar
-  moderationStatus?: "approved" | "under_review" | "rejected";
+  moderationStatus?: "approved" | "under_review" | "pending" | "rejected";
   processingStatus?: "ready" | "processing" | "pending" | "failed" | string;
   playbackUrl?: string;
   hlsUrl?: string;

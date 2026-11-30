@@ -1,4 +1,5 @@
 import React, {
+  memo,
   useCallback,
   useEffect,
   useMemo,
@@ -68,7 +69,6 @@ import SuccessCard from "../../../../app/components/SuccessCard";
 import { useUserProfile } from "../../../../app/hooks/useUserProfile";
 import { apiClient } from "../../../../app/utils/dataFetching";
 import { useAuthorStoreVersion } from "../../../shared/author";
-import SocketManager from "../../../../app/services/SocketManager";
 import { useDownloadStore } from "@/store/useDownloadStore";
 import { useGlobalVideoStore } from "@/store/useGlobalVideoStore";
 import { useReelsStore } from "@/store/useReelsStore";
@@ -89,7 +89,7 @@ const EMPTY_COMMENTS: Record<string, any[]> = {};
 
 export type { AllContentTikTokProps } from "./types";
 
-export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
+const AllContentTikTokInner: React.FC<AllContentTikTokProps> = ({
   contentType: activeTab = "ALL",
   useAuthFeed = false,
   isFeedActive = true,
@@ -242,8 +242,6 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
   }, []);
   const [previouslyViewed, setPreviouslyViewed] = useState<any[]>([]);
   const [isLoadingContent, setIsLoadingContent] = useState(false);
-  const [socketManager, setSocketManager] = useState<SocketManager | null>(null);
-  const [realTimeCounts, setRealTimeCounts] = useState<Record<string, any>>({});
   const [videoVolume] = useState<number>(1.0);
   const [currentlyVisibleVideo, setCurrentlyVisibleVideo] = useState<string | null>(null);
   const [focusedFeedKey, setFocusedFeedKey] = useState<string | null>(null);
@@ -270,7 +268,7 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     isFeedActive,
   });
 
-  useAllContentTikTokSocket(setSocketManager, setRealTimeCounts);
+  useAllContentTikTokSocket();
 
   useEffect(() => {
     if (!isFeedActive) return;
@@ -421,7 +419,7 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
   useEffect(() => {
     let last = AppState.currentState;
     const sub = AppState.addEventListener("change", (next) => {
-      if (/inactive|background/.test(last) && next === "active") {
+      if (/inactive|background/.test(String(last)) && next === "active") {
         void refreshFeed();
         syncOwnVideoEmails();
       }
@@ -603,7 +601,7 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     [filteredMediaList]
   );
 
-  const { hasDeterminedVisibilityRef, viewabilityConfigCallbackPairs, onFeedScrollState } =
+  const { hasDeterminedVisibilityRef, viewabilityConfigCallbackPairs } =
     useFeedViewability({
       isFeedActiveRef,
       commentsOpenRef,
@@ -637,8 +635,8 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     activeTab,
     restLength: rest.length,
     filteredCount: filteredMediaList.length,
-    hasMoreDefaultPages,
-    isLoadingMore,
+    hasMoreDefaultPages: Boolean(hasMoreDefaultPages),
+    isLoadingMore: Boolean(isLoadingMore),
     loadMoreContent,
   });
 
@@ -739,7 +737,6 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
           drawDistance={listWindow.drawDistance}
           onEndReached={handleEndReached}
           viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs}
-          onFeedScrollState={onFeedScrollState}
           renderContentByType={renderContentByType}
         />
         </View>
@@ -747,3 +744,5 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     </ContentErrorBoundary>
   );
 };
+
+export const AllContentTikTok = memo(AllContentTikTokInner);

@@ -426,7 +426,8 @@ export function useMediaPickers({
         allowsEditing: cropInPicker,
         aspect: [aspect.width, aspect.height],
         quality: cropInPicker ? 0.8 : 1,
-        preferredAssetRepresentationMode: "current",
+        preferredAssetRepresentationMode:
+          ImagePicker.UIImagePickerPreferredAssetRepresentationMode.Current,
       });
 
       if (!result.canceled && result.assets && result.assets.length > 0) {

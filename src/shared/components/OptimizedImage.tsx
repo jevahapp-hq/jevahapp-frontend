@@ -1,6 +1,6 @@
 import { Image, ImageProps } from 'expo-image';
 import React, { useCallback, useMemo, useRef, useState } from 'react';
-import { ActivityIndicator, Animated, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Animated, StyleSheet, View, type HostInstance } from 'react-native';
 import { useViewportAware } from '../hooks/useViewportAware';
 import { getLiteImageCachePolicy } from '../lite/liteProfile';
 import { optimizeImageUrl } from '../utils/imageOptimizer';
@@ -43,7 +43,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
   const [isLoaded, setIsLoaded] = useState(false);
   const [hasError, setHasError] = useState(false);
   const [isLoading, setIsLoading] = useState(true);
-  const viewRef = useRef<View>(null);
+  const viewRef = useRef<HostInstance>(null);
   const fadeAnim = useRef(new Animated.Value(0)).current;
 
   // Extract dimensions from style if not provided

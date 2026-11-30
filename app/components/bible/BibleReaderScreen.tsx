@@ -33,6 +33,7 @@ import BibleVerseSelector from "./BibleVerseSelector";
 import BibleFontSheet from "./BibleFontSheet";
 import BibleVoiceSheet, { type BibleVoiceChoice } from "./BibleVoiceSheet";
 import { useBibleReadingStyle } from "../../utils/bibleReadingStyle";
+import { setBibleReadingNavHidden } from "../../../src/shared/layout/bibleReadingNav";
 
 // "books" shows the book list with chapters expanding inline (accordion) -
 // there is no separate chapter screen. Tapping a chapter goes to "verses"
@@ -45,6 +46,11 @@ interface BibleReaderScreenProps {
 
 export default function BibleReaderScreen({ onBack }: BibleReaderScreenProps) {
   const [viewMode, setViewMode] = useState<ViewMode>("books");
+
+  useEffect(() => {
+    setBibleReadingNavHidden(viewMode === "reader");
+    return () => setBibleReadingNavHidden(false);
+  }, [viewMode]);
   const [selectedBook, setSelectedBook] = useState<BibleBook | null>(null);
   const [selectedChapter, setSelectedChapter] = useState<BibleChapter | null>(
     null
@@ -468,7 +474,6 @@ export default function BibleReaderScreen({ onBack }: BibleReaderScreenProps) {
             bookName={selectedBook.name}
             chapterNumber={selectedChapter.chapterNumber}
             onVerseSelect={handleVerseNumberSelect}
-            onBack={goBack}
             selectedVerseNumber={selectedVerseNumber}
           />
         ) : null;

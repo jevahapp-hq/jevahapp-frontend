@@ -64,6 +64,8 @@ interface MobileHeaderProps {
     badge?: boolean;
     badgeCount?: number;
   }>;
+  /** Shown in the main header, just before the right-hand icons. */
+  rightLeading?: React.ReactNode;
 
   // Custom components
   leftComponent?: React.ReactNode;
@@ -77,7 +79,6 @@ interface MobileHeaderProps {
 
   // Status bar
   statusBarStyle?: "light-content" | "dark-content";
-  statusBarBackgroundColor?: string;
 }
 
 export default function MobileHeader({
@@ -91,6 +92,7 @@ export default function MobileHeader({
   onCancelPress,
   leftAction,
   rightActions = [],
+  rightLeading,
   leftComponent,
   centerComponent,
   rightComponent,
@@ -98,7 +100,6 @@ export default function MobileHeader({
   textColor = "#3B3B3B",
   borderBottom = true,
   statusBarStyle = "dark-content",
-  statusBarBackgroundColor = "transparent",
 }: MobileHeaderProps) {
   const [avatarError, setAvatarError] = useState(false);
 
@@ -215,6 +216,7 @@ export default function MobileHeader({
         // Also ensure this block never stretches/shrinks based on left content.
         style={{ gap: 12, flexShrink: 0 }}
       >
+        {rightLeading}
         {safeRightActions.map((action, index) => (
           <TouchableOpacity
             key={index}
@@ -516,8 +518,6 @@ export default function MobileHeader({
       {/* Status Bar Configuration */}
       <StatusBar
         barStyle={statusBarStyle}
-        backgroundColor={statusBarBackgroundColor}
-        translucent={true}
       />
 
       {/* Header Container */}

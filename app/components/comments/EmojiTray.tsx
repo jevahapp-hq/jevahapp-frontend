@@ -1,4 +1,4 @@
-import { Ionicons } from "@expo/vector-icons";
+import { MaterialCommunityIcons } from "@expo/vector-icons";
 import { memo, useMemo, useState } from "react";
 import {
   Pressable,
@@ -85,7 +85,7 @@ function EmojiTrayInner({ visible, onSelect, onClose }: Props) {
           ))}
         </ScrollView>
         <TouchableOpacity onPress={onClose} hitSlop={10} style={styles.close}>
-          <Ionicons name="keyboard-outline" size={20} color={C.text} />
+          <MaterialCommunityIcons name="keyboard-outline" size={20} color={C.text} />
         </TouchableOpacity>
       </View>
       <ScrollView

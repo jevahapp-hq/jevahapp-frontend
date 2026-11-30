@@ -1,6 +1,6 @@
 import BottomNav from "@/app/components/BottomNav";
 import { useLocalSearchParams } from "expo-router";
-import { Suspense, lazy, useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, memo, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { StyleSheet, View } from "react-native";
 import { useCommentModal } from "../context/CommentModalContext";
 import { dismissReadingNarration } from "../../src/shared/audio/dismissReadingNarration";
@@ -12,8 +12,15 @@ import { hideAppSplash } from "../../src/shared/utils/appSplash";
 import { useNewUserLoginTour } from "../components/loginTour/useNewUserLoginTour";
 import LibraryTabSkeleton from "../screens/library/LibraryTabSkeleton";
 import { ContentErrorBoundary } from "../components/ContentErrorBoundary";
-import HomeTabContent from "./HomeTabContent";
+import HomeTabContentBase from "./HomeTabContent";
+
+const HomeTabContent = memo(HomeTabContentBase);
 import { prefetchHomeTabModules } from "../utils/prefetchHomeTabs";
+import {
+  isBibleReadingNavHidden,
+  setBibleTabActive,
+  subscribeBibleReadingNav,
+} from "../../src/shared/layout/bibleReadingNav";
 
 const NewUserLoginTour = lazy(
   () => import("../components/loginTour/NewUserLoginTour")
@@ -50,6 +57,12 @@ export default function HomeScreen() {
     () => new Set(["Home"])
   );
   const { isVisible: isCommentSheetOpen } = useCommentModal();
+  const readingBible = useSyncExternalStore(
+    subscribeBibleReadingNav,
+    isBibleReadingNavHidden,
+    isBibleReadingNavHidden
+  );
+  const hideBottomNav = isCommentSheetOpen || readingBible;
   const loginTour = useNewUserLoginTour();
   const { default: defaultTabParamRaw, defaultCategory: defaultCategoryParamRaw } =
     useLocalSearchParams();
@@ -65,9 +78,17 @@ export default function HomeScreen() {
     const next = tab as MainShellTab;
     setSelectedTab(next);
     setVisitedTabs((prev) => (prev.has(next) ? prev : new Set(prev).add(next)));
-    if (next !== "Bible") dismissReadingNarration();
-    setMiniPlayerSuppression("bible-tab", next === "Bible");
   }, []);
+
+  useEffect(() => {
+    setBibleTabActive(selectedTab === "Bible");
+    return () => setBibleTabActive(false);
+  }, [selectedTab]);
+
+  useEffect(() => {
+    if (selectedTab !== "Bible") dismissReadingNarration();
+    setMiniPlayerSuppression("bible-tab", selectedTab === "Bible");
+  }, [selectedTab]);
 
   useEffect(() => {
     return () => releaseMiniPlayer("bible-tab");
@@ -135,11 +156,11 @@ export default function HomeScreen() {
       <View
         style={[
           styles.navWrap,
-          isCommentSheetOpen ? styles.navHidden : undefined,
+          hideBottomNav ? styles.navHidden : undefined,
           loginTour.elevateNav ? styles.navElevated : undefined,
         ]}
         pointerEvents={
-          isCommentSheetOpen || loginTour.elevateNav ? "none" : "auto"
+          hideBottomNav || loginTour.elevateNav ? "none" : "auto"
         }
       >
         <BottomNav

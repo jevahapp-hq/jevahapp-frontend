@@ -13,6 +13,7 @@ import {
   normalizeNotification,
   reconcileFetchedNotifications,
   type NotificationInfiniteData,
+  type NotificationLike,
   type NotificationSnapshot,
   extractNotificationListPayload,
   groupNotificationsByRecency,
@@ -44,7 +45,11 @@ function snap(
 }
 
 test("normalizeNotification maps backend `read` onto isRead", () => {
-  const n = normalizeNotification({ _id: "a", read: true, type: "follow" });
+  const n = normalizeNotification<NotificationLike>({
+    _id: "a",
+    read: true,
+    type: "follow",
+  });
   assert.equal(n.isRead, true);
   assert.equal(isNotificationRead(n), true);
   assert.equal(isNotificationRead({ _id: "b", read: false }), false);

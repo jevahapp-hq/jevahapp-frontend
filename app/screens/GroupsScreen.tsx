@@ -248,7 +248,7 @@ export default function GroupsScreen() {
   return (
     <Animated.View style={[{ flex: 1 }, { transform: [{ translateX: slideAnim }] }]}>
       <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
-        <StatusBar barStyle="dark-content" backgroundColor="#FFFFFF" />
+        <StatusBar barStyle="dark-content" />
       
       {/* Header */}
       <View onLayout={(e) => { const { y, height } = e.nativeEvent.layout; setHeaderOffset(y + height + 8); }} style={{
@@ -420,7 +420,7 @@ export default function GroupsScreen() {
                     <View style={{ paddingVertical: 20, alignItems: 'center' }}>
                       <ActivityIndicator size="small" color="#1C8E79" />
                     </View>
-                  ) : null
+                  ) : undefined
                 }
                 contentContainerStyle={{ paddingBottom: 120 }}
                 renderItem={({ item }) => (

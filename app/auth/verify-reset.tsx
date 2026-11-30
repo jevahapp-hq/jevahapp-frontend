@@ -8,6 +8,7 @@ import {
     TextStyle,
     TouchableOpacity,
     View,
+    type TextInputInstance,
 } from "react-native";
 import Animated, {
     useAnimatedStyle,
@@ -36,7 +37,7 @@ export default function VerifyReset() {
   const emailAddress = params.emailAddress as string;
 
   // Refs to control focus across code inputs
-  const inputsRef = useRef<Array<TextInput | null>>([]);
+  const inputsRef = useRef<Array<TextInputInstance | null>>([]);
 
   const FLOOR_Y = 280;
   const FINAL_REST_Y = 70;

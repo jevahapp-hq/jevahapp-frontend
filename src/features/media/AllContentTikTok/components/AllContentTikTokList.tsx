@@ -70,21 +70,6 @@ export function AllContentTikTokList({
   const posterPrefetchAtRef = useRef(0);
   const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const settleFeedScroll = useCallback(() => {
-    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-    settleTimerRef.current = setTimeout(() => {
-      settleTimerRef.current = null;
-      setFeedScrollingFast(false);
-    }, 140);
-  }, []);
-
-  useEffect(() => {
-    return () => {
-      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
-      setFeedScrollingFast(false);
-    };
-  }, []);
-
   const prefetchPostersAround = useCallback(
     (offsetY: number) => {
       const now = Date.now();
@@ -92,7 +77,7 @@ export function AllContentTikTokList({
       posterPrefetchAtRef.current = now;
       const start = Math.max(0, Math.floor(offsetY / rowSize) - 1);
       const urls: string[] = [];
-      for (let i = start; i < start + 8 && i < listData.length; i++) {
+      for (let i = start; i < start + 3 && i < listData.length; i++) {
         const row = listData[i];
         if (!row || row.rowType !== "media") continue;
         const uri = posterUriFromMedia(row.item);
@@ -102,6 +87,22 @@ export function AllContentTikTokList({
     },
     [listData, rowSize]
   );
+
+  const settleFeedScroll = useCallback(() => {
+    if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    settleTimerRef.current = setTimeout(() => {
+      settleTimerRef.current = null;
+      setFeedScrollingFast(false);
+      prefetchPostersAround(scrollYRef.current);
+    }, 140);
+  }, [prefetchPostersAround]);
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+      setFeedScrollingFast(false);
+    };
+  }, []);
 
   const onFeedScroll = useCallback(
     (event: { nativeEvent: { contentOffset: { y: number } } }) => {
@@ -118,9 +119,8 @@ export function AllContentTikTokList({
         }
         setFeedScrollingFast(true);
       }
-      prefetchPostersAround(y);
     },
-    [prefetchPostersAround]
+    []
   );
   const getItemType = useCallback((row: FeedRow) => {
     if (row.rowType !== "media") return row.rowType;
@@ -227,7 +227,7 @@ export function AllContentTikTokList({
       showsVerticalScrollIndicator={true}
       scrollEnabled={!commentsOpen}
       viewabilityConfigCallbackPairs={viewabilityConfigCallbackPairs}
-      scrollEventThrottle={16}
+      scrollEventThrottle={48}
       onScroll={onFeedScroll}
       onScrollEndDrag={settleFeedScroll}
       onMomentumScrollEnd={settleFeedScroll}

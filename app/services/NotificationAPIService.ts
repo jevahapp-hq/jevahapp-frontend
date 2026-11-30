@@ -4,7 +4,7 @@ import { API_BASE_URL, APIClient } from "../utils/api";
 import { TokenUtils } from "../utils/tokenUtils";
 import { extractNotificationListPayload } from "@/shared/notifications/notificationCache";
 
-export interface Notification {
+export type Notification = {
   _id: string;
   user: string;
   title: string;
@@ -14,6 +14,7 @@ export interface Notification {
   read?: boolean;
   type: NotificationType;
   metadata: {
+    mediaId?: string;
     actorName?: string;
     actorAvatar?: string;
     contentTitle?: string;
@@ -28,7 +29,7 @@ export interface Notification {
   relatedId?: string;
   createdAt: string;
   updatedAt: string;
-}
+};
 
 export type NotificationType =
   | "follow" // User followed you

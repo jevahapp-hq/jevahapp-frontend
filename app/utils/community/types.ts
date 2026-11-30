@@ -168,9 +168,12 @@ export interface ForumComment {
 // Groups Types
 export interface Group {
   _id: string;
+  /** Some responses use `id` instead of `_id`. */
+  id?: string;
   name: string;
   description: string;
   profileImageUrl?: string;
+  imageUrl?: string;
   createdBy: string;
   isPublic: boolean;
   visibility?: "public" | "private";

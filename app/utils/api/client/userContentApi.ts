@@ -67,10 +67,10 @@ async function fetchUserCollection<K extends string>(
     const message = error?.message || `Failed to fetch ${label}`;
     // A slow profile-video load must not raise the red console overlay
     // on top of Reels. The caller already treats this as a failed fetch.
-    if (/timeout|aborted/i.test(message)) {
+    if (/timeout|aborted|authentication failed/i.test(message)) {
       console.warn(`Error fetching user ${label}:`, message);
     } else {
-    console.error(`Error fetching user ${label}:`, error);
+      console.error(`Error fetching user ${label}:`, error);
     }
     return {
       success: false,

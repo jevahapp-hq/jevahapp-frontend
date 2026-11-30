@@ -62,7 +62,7 @@ export abstract class BaseService extends BaseApiClient {
       }
     }
 
-    return response.data;
+    return response.data ?? null;
   }
 
   /**

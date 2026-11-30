@@ -110,7 +110,11 @@ export function createTransportActions(
       const next = Math.max(0.5, Math.min(2, rate));
       if (soundInstance) {
         try {
-          soundInstance.setPlaybackRate(next);
+          if (soundInstance.setPlaybackRate) {
+            soundInstance.setPlaybackRate(next);
+          } else {
+            soundInstance.playbackRate = next;
+          }
         } catch (error) {
           console.warn("Error setting playback rate:", error);
         }

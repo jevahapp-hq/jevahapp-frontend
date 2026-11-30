@@ -2,9 +2,16 @@
  * Library data: paint disk cache on frame 0, reconcile network in the background.
  */
 import { useCallback, useEffect, useMemo, useState } from "react";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import allMediaAPI from "../../../../utils/allMediaAPI";
 import copyrightFreeMusicAPI from "../../../../services/copyrightFreeMusicAPI";
+import { apiClient } from "../../../../utils/dataFetching";
 import { useLibraryStore } from "@/store/useLibraryStore";
+import {
+  getOwnUploads,
+  hydrateOwnUploads,
+  isForgottenMedia,
+} from "@/shared/media/ownUploads";
 import { filterItemsByType } from "../utils/libraryHelpers";
 
 interface UseAllLibraryDataProps {
@@ -33,6 +40,108 @@ function mergeById(primary: any[], extra: any[]): any[] {
   return [...map.values()];
 }
 
+function isRejectedUpload(item: any): boolean {
+  const status = String(item?.moderationStatus || item?.status || "").toLowerCase();
+  return status === "rejected";
+}
+
+function inferContentType(row: any): string {
+  const explicit = String(row?.contentType || row?.type || "").trim();
+  if (explicit && explicit !== "media") return explicit;
+  const mime = String(row?.mimeType || row?.fileMimeType || "").toLowerCase();
+  const url = String(row?.fileUrl || row?.mediaUrl || row?.url || "").toLowerCase();
+  if (mime.includes("pdf") || url.includes(".pdf")) return "ebook";
+  if (mime.startsWith("audio/") || /\.(mp3|m4a|wav|aac|ogg)(\?|$)/.test(url)) return "audio";
+  if (mime.startsWith("video/") || /\.(mp4|mov|m3u8|webm)(\?|$)/.test(url)) return "videos";
+  return explicit || "videos";
+}
+
+/** Bookmark rows are `{ media }`; account videos use `url` / `thumbnail`. */
+function asLibraryMedia(row: any, origin?: "upload"): any | null {
+  if (!row || typeof row !== "object") return null;
+  const nested =
+    row.media && typeof row.media === "object"
+      ? row.media
+      : row.content && typeof row.content === "object"
+        ? row.content
+        : null;
+  const source = nested && (nested._id || nested.id || nested.title || nested.fileUrl)
+    ? nested
+    : row;
+  const id = itemId(source);
+  if (!id || isForgottenMedia(source) || isRejectedUpload(source)) return null;
+  const fileUrl = source.fileUrl || source.mediaUrl || source.url || source.playbackUrl || "";
+  const thumb = source.thumbnailUrl || source.thumbnail || source.imageUrl || "";
+  return {
+    ...source,
+    _id: id,
+    fileUrl,
+    mediaUrl: source.mediaUrl || fileUrl,
+    thumbnailUrl: typeof thumb === "string" ? thumb : source.thumbnailUrl,
+    imageUrl: source.imageUrl || (typeof thumb === "string" ? thumb : ""),
+    contentType: source.contentType,
+    ...(origin === "upload" ? { libraryOrigin: "upload" as const } : {}),
+    ...(nested ? { isInLibrary: true } : {}),
+  };
+}
+
+async function currentUserId(): Promise<string> {
+  try {
+    const raw = await AsyncStorage.getItem("user");
+    const user = raw ? JSON.parse(raw) : null;
+    return String(user?._id || user?.id || "").trim();
+  } catch {
+    return "";
+  }
+}
+
+async function fetchOwnUploads(): Promise<any[]> {
+  const userId = await currentUserId();
+  const collected: any[] = [];
+  if (/^[0-9a-fA-F]{24}$/.test(userId)) {
+    const [mediaResult, videoResult] = await Promise.allSettled([
+      apiClient.getUserMedia(userId, 1, 100),
+      apiClient.getUserVideos(userId, 1, 100),
+    ]);
+    if (mediaResult.status === "fulfilled" && mediaResult.value?.success) {
+      const rows = mediaResult.value.data?.media;
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          const item = asLibraryMedia(
+            { ...row, contentType: inferContentType(row) },
+            "upload"
+          );
+          if (item) collected.push(item);
+        }
+      }
+    }
+    if (videoResult.status === "fulfilled" && videoResult.value?.success) {
+      const rows = videoResult.value.data?.videos;
+      if (Array.isArray(rows)) {
+        for (const row of rows) {
+          const item = asLibraryMedia(
+            { ...row, contentType: inferContentType(row) },
+            "upload"
+          );
+          if (item) collected.push(item);
+        }
+      }
+    }
+  }
+
+  try {
+    await hydrateOwnUploads();
+    for (const pin of getOwnUploads()) {
+      const item = asLibraryMedia({ ...pin, contentType: pin.contentType || "videos" }, "upload");
+      if (item) collected.push(item);
+    }
+  } catch {
+    // Disk pins are optional; the account lists are the source of truth.
+  }
+
+  return collected;
+}
+
 export function useAllLibraryData({ contentType }: UseAllLibraryDataProps) {
   const libraryStore = useLibraryStore();
   const cached = localSnapshot();
@@ -49,12 +158,12 @@ export function useAllLibraryData({ contentType }: UseAllLibraryDataProps) {
   const [showOverlay, setShowOverlay] = useState<Record<string, boolean>>({});
 
   const applyItemsToState = useCallback((apiItems: any[]) => {
-    const userBookmarks = apiItems.filter(
-      (item: any) =>
-        !item.isDefaultContent &&
-        !item.isOnboardingContent &&
-        item.isInLibrary !== false
-    );
+    const userBookmarks = apiItems.filter((item: any) => {
+      if (item?.isDefaultContent || item?.isOnboardingContent) return false;
+      if (isForgottenMedia(item) || isRejectedUpload(item)) return false;
+      if (item?.libraryOrigin === "upload") return true;
+      return item.isInLibrary !== false;
+    });
     if (userBookmarks.length === 0) return false;
 
     const overlayState: Record<string, boolean> = {};
@@ -65,7 +174,11 @@ export function useAllLibraryData({ contentType }: UseAllLibraryDataProps) {
     userBookmarks.forEach((item: any) => {
       const id = itemId(item);
       if (!id) return;
-      savedIds.add(id);
+      const bookmarked =
+        item.libraryOrigin !== "upload" ||
+        item.isInLibrary === true ||
+        item.isSaved === true;
+      if (bookmarked) savedIds.add(id);
       if (item.contentType === "videos") overlayState[id] = true;
       likeState[id] = item.isLiked || false;
       likeCountState[id] = item.likeCount || item.likes || 0;
@@ -95,9 +208,10 @@ export function useAllLibraryData({ contentType }: UseAllLibraryDataProps) {
   }, [applyItemsToState]);
 
   const fetchRemote = useCallback(async () => {
-    const [audioResult, savedResult] = await Promise.allSettled([
+    const [audioResult, savedResult, uploadsResult] = await Promise.allSettled([
       copyrightFreeMusicAPI.getLibrary(),
       allMediaAPI.getSavedContent(1, 50),
+      fetchOwnUploads(),
     ]);
 
     let remote: any[] = [];
@@ -105,7 +219,10 @@ export function useAllLibraryData({ contentType }: UseAllLibraryDataProps) {
     if (audioResult.status === "fulfilled") {
       const audioLib = audioResult.value;
       if (audioLib?.success && audioLib.data?.items?.length) {
-        remote = mergeById(remote, audioLib.data.items);
+        remote = mergeById(
+          remote,
+          audioLib.data.items.map((row: any) => asLibraryMedia(row)).filter(Boolean)
+        );
       }
     }
 
@@ -115,9 +232,28 @@ export function useAllLibraryData({ contentType }: UseAllLibraryDataProps) {
         const d = response.data;
         const parsed = d.data?.media || d.media || (Array.isArray(d.data) ? d.data : null) || (Array.isArray(d) ? d : []);
         if (Array.isArray(parsed) && parsed.length) {
-          remote = mergeById(remote, parsed);
+          remote = mergeById(
+            remote,
+            parsed.map((row: any) => asLibraryMedia(row)).filter(Boolean)
+          );
         }
       }
+    }
+
+    if (uploadsResult.status === "fulfilled" && uploadsResult.value.length) {
+      remote = mergeById(remote, uploadsResult.value);
+    }
+
+    try {
+      if (!useLibraryStore.getState().isLoaded) {
+        await useLibraryStore.getState().loadSavedItems();
+      }
+      const local = (useLibraryStore.getState().getAllSavedItems() || [])
+        .map((row: any) => asLibraryMedia(row))
+        .filter(Boolean);
+      remote = mergeById(remote, local);
+    } catch {
+      // Saved items already on the server list still show.
     }
 
     if (remote.length > 0) {

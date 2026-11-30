@@ -17,16 +17,20 @@ import { useGlobalVideoStore } from "@/store/useGlobalVideoStore";
 import { useMediaStore } from "@/store/useUploadStore";
 import { setMiniPlayerSuppression } from "../../src/shared/audio/miniPlayerGate";
 import {
+  isBibleReadingNavHidden,
+  subscribeBibleReadingNav,
+} from "../../src/shared/layout/bibleReadingNav";
+import {
   isBottomChromeMounted,
   subscribeBottomChrome,
 } from "../../src/shared/layout/bottomChromeGate";
 import {
-  isEbookFeedActive,
   isEbookReaderPath,
-  subscribeEbookFeed,
+  isMainNavPath,
 } from "../../src/shared/layout/createFabGate";
 import {
   getCreateSheetBottomOffset,
+  getFabOuterSize,
   getFabWrapperBottom,
 } from "../../src/shared/layout/bottomChromeLayout";
 import { useCommentModal } from "../context/CommentModalContext";
@@ -35,12 +39,7 @@ import {
   prefetchGoLiveScreen,
   prefetchUploadScreen,
 } from "../utils/prefetchUploadScreen";
-import {
-  getFabSize,
-  getResponsiveBorderRadius,
-  getResponsiveShadow,
-  getResponsiveSpacing,
-} from "../../utils/responsive";
+import { getFabSize } from "../../utils/responsive";
 import { FabCreateActions } from "./FabCreateActions";
 
 export default function RootCreateFab() {
@@ -49,10 +48,10 @@ export default function RootCreateFab() {
     isBottomChromeMounted,
     isBottomChromeMounted
   );
-  const ebookFeed = useSyncExternalStore(
-    subscribeEbookFeed,
-    isEbookFeedActive,
-    isEbookFeedActive
+  const bibleReading = useSyncExternalStore(
+    subscribeBibleReadingNav,
+    isBibleReadingNavHidden,
+    isBibleReadingNavHidden
   );
   const pathname = usePathname();
   const { isVisible: commentsOpen } = useCommentModal();
@@ -62,12 +61,13 @@ export default function RootCreateFab() {
   const [showActions, setShowActions] = useState(false);
   const [sheetMounted, setSheetMounted] = useState(false);
 
+  const onMainNav = isMainNavPath(pathname) && !isEbookReaderPath(pathname);
   const hidden =
     !chromeMounted ||
     commentsOpen ||
     overlayFull ||
-    ebookFeed ||
-    isEbookReaderPath(pathname);
+    bibleReading ||
+    !onMainNav;
 
   const toggle = useCallback(() => {
     setSheetMounted(true);
@@ -139,8 +139,7 @@ export default function RootCreateFab() {
   if (hidden) return null;
 
   const inner = getFabSize().size;
-  const pad = getResponsiveSpacing(2, 3, 4, 5);
-  const outer = inner + pad * 2;
+  const outer = getFabOuterSize();
   const left = Math.round(width / 2 - outer / 2);
 
   return (
@@ -166,12 +165,18 @@ export default function RootCreateFab() {
             position: "absolute",
             bottom: getFabWrapperBottom(),
             left,
-            backgroundColor: "white",
-            padding: pad,
-            borderRadius: getResponsiveBorderRadius("round"),
-            ...getResponsiveShadow(),
+            width: outer,
+            height: outer,
+            borderRadius: outer / 2,
+            backgroundColor: "#FFFFFF",
+            alignItems: "center",
+            justifyContent: "center",
+            shadowColor: "#101828",
+            shadowOffset: { width: 0, height: 4 },
+            shadowOpacity: 0.16,
+            shadowRadius: 10,
+            elevation: 12,
             zIndex: 90000,
-            elevation: 96,
           }}
         >
           <View
@@ -179,16 +184,16 @@ export default function RootCreateFab() {
             style={{
               width: inner,
               height: inner,
-              borderRadius: getResponsiveBorderRadius("round"),
-              backgroundColor: "white",
+              borderRadius: inner / 2,
+              backgroundColor: "#12382F",
               alignItems: "center",
               justifyContent: "center",
             }}
           >
             <Ionicons
               name={showActions ? "close" : "add"}
-              size={getFabSize().iconSize}
-              color="#256E63"
+              size={22}
+              color="#FFFFFF"
               pointerEvents="none"
             />
           </View>

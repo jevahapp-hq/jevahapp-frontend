@@ -14,6 +14,39 @@ require("./patch-logbox-stack");
 require("./patch-css-interop-safe-area");
 require("./preload-fs-retry");
 
+// Metro transforms hundreds of files at once. macOS often leaves the soft
+// open-file limit at 256, which surfaces as EMFILE while reading package.json.
+if (process.env.JEVAH_FILE_LIMIT_RAISED !== "1") {
+  let openFiles = 0;
+  try {
+    openFiles = Number(
+      require("child_process")
+        .execFileSync("/bin/sh", ["-c", "ulimit -n"], { encoding: "utf8" })
+        .trim()
+    );
+  } catch {
+    openFiles = 0;
+  }
+  if (openFiles > 0 && openFiles < 10240) {
+    const relaunch = spawn(
+      "/bin/sh",
+      [
+        "-c",
+        'ulimit -n 10240 && exec "$0" "$@"',
+        process.execPath,
+        ...process.argv.slice(1),
+      ],
+      {
+        stdio: "inherit",
+        env: { ...process.env, JEVAH_FILE_LIMIT_RAISED: "1" },
+      }
+    );
+    relaunch.on("exit", (code) => process.exit(code ?? 0));
+    relaunch.on("error", () => process.exit(1));
+    return;
+  }
+}
+
 function applyEnvFile(envPath, { override } = { override: false }) {
   if (!fs.existsSync(envPath)) return;
   const text = fs.readFileSync(envPath, "utf8");

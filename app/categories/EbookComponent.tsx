@@ -1,3 +1,5 @@
+import { nameFromUserLike } from "@/shared/author";
+import type { MediaItem } from "@/shared/types";
 import {
     AntDesign,
     Fontisto,
@@ -34,7 +36,7 @@ interface EbookItem {
   title: string;
   description?: string;
   speaker?: string;
-  uploadedBy?: string;
+  uploadedBy?: MediaItem["uploadedBy"];
   createdAt: string;
   timeAgo?: string;
   speakerAvatar?: any;
@@ -201,7 +203,7 @@ export default function EbookComponent() {
           contentType: "e-books",
           fileUrl: item.fileUrl || "",
           imageUrl: item.imageUrl,
-          speaker: item.speaker || item.uploadedBy || "Unknown",
+          speaker: item.speaker || nameFromUserLike(item.uploadedBy) || "Unknown",
           createdAt: item.createdAt,
         });
       } else {
@@ -504,7 +506,7 @@ export default function EbookComponent() {
                   numberOfLines={1}
                   ellipsizeMode="tail"
                 >
-                  {item.speaker || item.uploadedBy || "Unknown Author"}
+                  {item.speaker || nameFromUserLike(item.uploadedBy) || "Unknown Author"}
                 </Text>
                 <TouchableOpacity
                   onPress={() =>

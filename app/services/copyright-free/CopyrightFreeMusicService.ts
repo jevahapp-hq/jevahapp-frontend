@@ -390,7 +390,7 @@ class CopyrightFreeMusicAPI {
 
   async toggleLike(songId: string): Promise<{
     success: boolean;
-    data: { liked: boolean; likeCount: number; viewCount: number; listenCount: number };
+    data: { liked: boolean; likeCount: number; viewCount: number; listenCount: number } | null;
   }> {
     try {
       const token = await TokenUtils.getAuthToken();

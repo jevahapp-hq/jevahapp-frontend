@@ -21,7 +21,7 @@ const INITIAL_HYMNS: HymnItem[] = Array.isArray(localHymns)
   ? (localHymns as HymnItem[])
   : [];
 
-export default function Hymns() {
+export default function Hymns({ embedded = false }: { embedded?: boolean }) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const [hymns, setHymns] = useState<HymnItem[]>(INITIAL_HYMNS);
@@ -109,7 +109,7 @@ export default function Hymns() {
       <View
         style={{
           paddingHorizontal: UI_CONFIG.SPACING.MD,
-          paddingTop: insets.top + 4,
+          paddingTop: embedded ? 8 : insets.top + 4,
           paddingBottom: UI_CONFIG.SPACING.MD,
           backgroundColor: "#FFFFFF",
           borderBottomWidth: 1,

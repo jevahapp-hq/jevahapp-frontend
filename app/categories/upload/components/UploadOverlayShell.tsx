@@ -75,7 +75,7 @@ export function UploadOverlayShell({ visible, onClose, children }: Props) {
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 1300,
     elevation: 1300,
   },
@@ -84,7 +84,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#000",
   },
   wrap: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     justifyContent: "center",
     paddingHorizontal: 18,
   },

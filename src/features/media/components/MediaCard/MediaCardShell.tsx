@@ -2,13 +2,16 @@
  * Shared MediaCard shell — layout only (media slot + footer + modals).
  */
 import React from "react";
-import { View, type LayoutChangeEvent } from "react-native";
+import { View, type LayoutChangeEvent, type HostInstance } from "react-native";
+
+/** Space between one feed post and the next. */
+export const FEED_ITEM_GAP = 28;
 
 export function MediaCardShell(props: {
   children: React.ReactNode;
   onLayout?: (event: LayoutChangeEvent) => void;
   /** Used by feed focus loop (measureInWindow) */
-  focusRef?: (node: View | null) => void;
+  focusRef?: (node: HostInstance | null) => void;
   className?: string;
   style?: object;
 }) {
@@ -16,8 +19,8 @@ export function MediaCardShell(props: {
     children,
     onLayout,
     focusRef,
-    className = "flex flex-col mb-16",
-    style = { marginBottom: 64, overflow: "visible" as const },
+    className = "flex flex-col",
+    style = { marginBottom: FEED_ITEM_GAP, overflow: "visible" as const },
   } = props;
 
   return (

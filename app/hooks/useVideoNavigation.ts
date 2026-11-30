@@ -15,6 +15,12 @@ import { ensureTabPrefixedFeedKey, isHomeOriginReelsSource } from "../../src/fea
 import { rememberHomeFeedCategory } from "../../src/shared/media/homeFeedCategory";
 import { isForgottenMedia } from "../../src/shared/media/ownUploads";
 
+function uriString(value: unknown): string {
+  if (typeof value === "string") return value;
+  const uri = (value as { uri?: unknown } | null | undefined)?.uri;
+  return typeof uri === "string" ? uri : "";
+}
+
 function withoutForgottenUploads<T>(list: T[]): T[] {
   return list.filter((item) => !isForgottenMedia(item));
 }
@@ -76,8 +82,8 @@ function mapVideoForReels(
     fileUrl: v.fileUrl || "",
     playbackUrl: (v as any).playbackUrl || "",
     hlsUrl: (v as any).hlsUrl || "",
-    imageUrl: v.imageUrl || v.thumbnailUrl || v.fileUrl || "",
-    thumbnailUrl: v.thumbnailUrl || v.imageUrl || "",
+    imageUrl: uriString(v.imageUrl) || uriString(v.thumbnailUrl) || v.fileUrl || "",
+    thumbnailUrl: uriString(v.thumbnailUrl) || uriString(v.imageUrl) || "",
     speakerAvatar: v.speakerAvatar || null,
     _id: v._id || `temp-${idx}`,
     id: v.id ?? v._id ?? `temp-${idx}`,
@@ -210,7 +216,11 @@ export const useVideoNavigation = () => {
       sheared: String(vStats.sheared || video.sheared || 0),
       saved: String(vStats.saved || video.saved || 0),
       favorite: String(globalFavoriteCounts[videoKey] || video.favorite || 0),
-      imageUrl: video.imageUrl || video.thumbnailUrl || video.fileUrl || "",
+      imageUrl:
+        uriString(video.imageUrl) ||
+        uriString(video.thumbnailUrl) ||
+        video.fileUrl ||
+        "",
       speakerAvatar:
         typeof video.speakerAvatar === "string" ? video.speakerAvatar : "",
       category: category || video.contentType || "ALL",

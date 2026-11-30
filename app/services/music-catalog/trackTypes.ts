@@ -118,8 +118,7 @@ export function normalizeTrackCard(
   const durationSec = Number(
     raw.durationSec ??
       raw.duration ??
-      (typeof raw.durationMs === "number" ? raw.durationMs / 1000 : 0) ??
-      0
+      (typeof raw.durationMs === "number" ? raw.durationMs / 1000 : 0)
   );
 
   return {

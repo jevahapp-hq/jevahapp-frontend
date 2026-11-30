@@ -12,7 +12,7 @@ export const VideoCardSkeleton: React.FC<VideoCardSkeletonProps> = ({
   hideProgressBar = false,
 }) => {
   return (
-    <View className="flex flex-col mb-16" style={{ marginBottom: 64 }}>
+    <View className="flex flex-col" style={{ marginBottom: 28 }}>
       {/* Main Video Container */}
       <View className="w-full h-[400px] overflow-hidden relative">
         {/* Video/Thumbnail Area */}

@@ -3,7 +3,7 @@
  * Playback is the app-wide session; this card only commands and displays it.
  */
 import React, { memo, useCallback, useRef } from "react";
-import { View } from "react-native";
+import { View, type HostInstance } from "react-native";
 import { useCommentModal } from "../../../../../app/context/CommentModalContext";
 import { MusicCardProps } from "../../../../shared/types";
 import {
@@ -35,7 +35,7 @@ export const MusicCard: React.FC<MusicCardProps> = ({
   const isSermon = ["sermon", "teachings", "devotional"].includes(
     String(audio.contentType || "").toLowerCase()
   );
-  const playerAnchorRef = useRef<View>(null);
+  const playerAnchorRef = useRef<HostInstance>(null);
 
   const chrome = useMediaCardChrome({
     item: audio,

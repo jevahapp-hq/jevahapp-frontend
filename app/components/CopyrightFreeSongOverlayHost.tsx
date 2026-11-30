@@ -111,8 +111,6 @@ export default function CopyrightFreeSongOverlayHost() {
       <View style={styles.root}>
         <StatusBar
           barStyle="light-content"
-          backgroundColor="transparent"
-          translucent
         />
         {song ? (
           <CopyrightFreeSongModal

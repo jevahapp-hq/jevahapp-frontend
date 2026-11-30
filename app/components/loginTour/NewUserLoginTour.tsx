@@ -28,14 +28,12 @@ import {
   releaseMiniPlayer,
   suppressMiniPlayer,
 } from "../../../src/shared/audio/miniPlayerGate";
-import { getSystemNavClearance } from "../../../src/shared/layout/bottomChromeLayout";
 import { isLiteProfileActive } from "../../../src/shared/lite/liteProfile";
 import { triggerHapticFeedback } from "../../../src/shared/utils/haptics";
 import {
-  getBottomNavHeight,
-  getFabSize,
-  getResponsiveSpacing,
-} from "../../../utils/responsive";
+  getFabOuterSize,
+  getFabWrapperBottom,
+} from "../../../src/shared/layout/bottomChromeLayout";
 import { trackEvent } from "../../utils/analytics";
 import { useGlobalVideoStore } from "@/store/useGlobalVideoStore";
 import type { LoginTourDismissReason } from "./useNewUserLoginTour";
@@ -124,14 +122,10 @@ function Orb({
 
 function fabLayout(insetsBottom: number) {
   const { width, height } = Dimensions.get("window");
-  const navBarHeight = getBottomNavHeight();
-  const fab = getFabSize();
-  const pad = getResponsiveSpacing(2, 3, 4, 5);
-  const lift = getResponsiveSpacing(40, 44, 48, 52);
-  const outer = fab.size + pad * 2;
+  const outer = getFabOuterSize();
   const hole = outer + 18;
   const left = (width - hole) / 2;
-  const bottom = navBarHeight - lift - 9 + getSystemNavClearance(insetsBottom);
+  const bottom = getFabWrapperBottom(insetsBottom) - 9;
   const top = height - bottom - hole;
   return { left, top, hole, bottom, width, height };
 }
@@ -425,12 +419,12 @@ export default function NewUserLoginTour({
 
 const styles = StyleSheet.create({
   root: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 80,
     elevation: 80,
   },
   spotRoot: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     zIndex: 80,
     elevation: 80,
   },

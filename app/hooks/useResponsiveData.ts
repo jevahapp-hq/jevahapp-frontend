@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Dimensions } from 'react-native';
+import { Dimensions, type ScaledSize } from 'react-native';
 import { apiClient, avatarManager, dataSyncManager, handleApiError } from '../utils/dataFetching';
 
 interface UseResponsiveDataOptions<T> {
@@ -379,7 +379,7 @@ export function useResponsiveScreen() {
   });
 
   useEffect(() => {
-    const subscription = Dimensions.addEventListener('change', ({ window }) => {
+    const subscription = Dimensions.addEventListener('change', ({ window }: { window: ScaledSize }) => {
       const newWidth = window.width;
       const newHeight = window.height;
       

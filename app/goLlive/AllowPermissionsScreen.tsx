@@ -1,9 +1,10 @@
 // components/AllowPermissionsScreen.tsx
 
 import React from "react";
-import { Feather, Ionicons } from "@expo/vector-icons";
+import { Feather } from "@expo/vector-icons";
 import { useNavigation, useRouter } from "expo-router";
-import { Pressable, Text, TouchableOpacity, View } from "react-native";
+import { Pressable, Text, View } from "react-native";
+import AuthHeader from "../components/AuthHeader";
 import {
     getIconSize,
     getResponsiveBorderRadius,
@@ -35,62 +36,18 @@ const AllowPermissionsScreen = () => {
     <View style={{
       flex: 1,
       backgroundColor: 'white',
-      paddingHorizontal: getResponsiveSpacing(16, 20, 24, 32),
-      paddingTop: getResponsiveSpacing(40, 44, 48, 52),
       paddingBottom: getResponsiveSpacing(20, 24, 28, 32),
     }}>
-      {/* Header - Same pattern as GoLive */}
-      <View style={{
-        flexDirection: 'row',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        marginBottom: getResponsiveSpacing(20, 24, 28, 32),
-        paddingHorizontal: getResponsiveSpacing(16, 20, 24, 32),
-      }}>
-        {/* Back Button */}
-        <TouchableOpacity 
-          onPress={handleBackPress} 
-          activeOpacity={0.7}
-          style={{
-            padding: getResponsiveSpacing(4, 6, 8, 10),
-          }}
-        >
-          <Ionicons 
-            name="arrow-back" 
-            size={getIconSize('medium')} 
-            color="#000" 
-          />
-        </TouchableOpacity>
-        
-        {/* Title */}
-        <Text style={[
-          getResponsiveTextStyle('subtitle'),
-          {
-            color: '#3B3B3B',
-            fontWeight: '600',
-          }
-        ]}>
-          Allow Permissions
-        </Text>
-        
-        {/* Cancel Button */}
-        <TouchableOpacity 
-          onPress={handleCancelPress} 
-          activeOpacity={0.7}
-          style={{
-            padding: getResponsiveSpacing(4, 6, 8, 10),
-          }}
-        >
-          <Feather 
-            name="x" 
-            size={getIconSize('medium')} 
-            color="#000" 
-          />
-        </TouchableOpacity>
-      </View>
+      <AuthHeader
+        title="Allow Permissions"
+        onBackPress={handleBackPress}
+        onCancelPress={handleCancelPress}
+      />
 
       {/* Main Card */}
       <View style={{
+        marginHorizontal: getResponsiveSpacing(16, 20, 24, 32),
+        marginTop: getResponsiveSpacing(12, 16, 20, 24),
         backgroundColor: '#F3F4F6',
         borderRadius: getResponsiveBorderRadius('large'),
         padding: getResponsiveSpacing(20, 24, 28, 32),

@@ -6,6 +6,13 @@ import {
 } from "./moderationStatus.ts";
 import { prependRecentApprovals } from "./prependRecentApprovals.ts";
 
+type CatalogRow = {
+  _id: string;
+  moderationStatus?: string;
+  status?: string;
+  uploadedBy?: { _id: string };
+};
+
 test("reads admin approval from status when moderationStatus is absent", () => {
   assert.equal(readModerationStatus({ status: "approved" }), "approved");
   assert.equal(
@@ -16,7 +23,7 @@ test("reads admin approval from status when moderationStatus is absent", () => {
 });
 
 test("a public catalog video with no status is marked approved", () => {
-  const item = markUnspecifiedCatalogApproved({
+  const item = markUnspecifiedCatalogApproved<CatalogRow>({
     _id: "video-1",
     uploadedBy: { _id: "creator" },
   });
@@ -82,7 +89,7 @@ test("publicationState under review stays hidden when the row is not approved", 
 });
 
 test("status under_review is kept when the public list omits moderationStatus", () => {
-  const item = markUnspecifiedCatalogApproved({
+  const item = markUnspecifiedCatalogApproved<CatalogRow>({
     _id: "video-3",
     status: "under_review",
   });

@@ -36,7 +36,7 @@ export function useUploadSocketProgress(
   const cleanupSocket = useCallback(() => {
     stopPoll();
     if (socketManagerRef.current) {
-      const socket = (socketManagerRef.current as { socket?: { off: Function } })
+      const socket = (socketManagerRef.current as unknown as { socket?: { off: Function } })
         .socket;
       socket?.off("upload-progress");
       socketManagerRef.current.disconnect();
@@ -64,7 +64,7 @@ export function useUploadSocketProgress(
         });
         await socketManager.connect();
 
-        const socket = (socketManager as { socket?: any }).socket;
+        const socket = (socketManager as unknown as { socket?: any }).socket;
         if (!socket) return;
 
         socketManagerRef.current = socketManager;

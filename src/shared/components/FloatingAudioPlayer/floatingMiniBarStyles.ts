@@ -73,7 +73,7 @@ export const floatingMiniBarStyles = StyleSheet.create({
     height: "100%",
   },
   artworkRing: {
-    ...StyleSheet.absoluteFillObject,
+    ...StyleSheet.absoluteFill,
     borderRadius: 10,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: "rgba(255, 255, 255, 0.18)",

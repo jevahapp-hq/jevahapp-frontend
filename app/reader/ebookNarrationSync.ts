@@ -44,14 +44,16 @@ export type PageChunk = {
 };
 
 /**
- * First piece is one narrator request, so playback can start quickly.
- * Later pieces are recorded while that first piece is already playing.
+ * The opening piece stays short so the narrator can return audio quickly.
+ * Later pieces are longer and are recorded while that opening is playing.
  */
 export const PLAYBACK_CHUNK_CHARS = 1000;
+export const FIRST_PLAYBACK_CHUNK_CHARS = 240;
 
 export function pageChunks(
   blocks: string[],
-  maxChars = PLAYBACK_CHUNK_CHARS
+  maxChars = PLAYBACK_CHUNK_CHARS,
+  firstMaxChars = FIRST_PLAYBACK_CHUNK_CHARS
 ): PageChunk[] {
   const chunks: PageChunk[] = [];
   let current: string[] = [];
@@ -59,7 +61,8 @@ export function pageChunks(
   let start = 0;
   blocks.forEach((block, index) => {
     const size = block.length + 1;
-    if (length + size > maxChars && current.length > 0) {
+    const limit = chunks.length === 0 ? Math.min(firstMaxChars, maxChars) : maxChars;
+    if (length + size > limit && current.length > 0) {
       chunks.push({ blocks: current, blockOffset: start });
       start = index;
       current = [];

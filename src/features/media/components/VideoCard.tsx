@@ -11,6 +11,7 @@ import {
   getVideoUrlFromMedia
 } from "../../../shared/utils/videoUrlManager";
 import { useGlobalVideoStore } from "@/store/useGlobalVideoStore";
+import { FEED_ITEM_GAP } from "./MediaCard/MediaCardShell";
 import { VideoCardFooter } from "./VideoCard/VideoCardFooter";
 import { VideoCardModals } from "./VideoCard/VideoCardModals";
 import { VideoCardPlayerArea } from "./VideoCard/VideoCardPlayerArea";
@@ -156,7 +157,7 @@ export const VideoCard: React.FC<VideoCardProps> = ({
       className="flex flex-col"
       collapsable={false}
       style={{
-        marginBottom: showFooterSlot ? 64 : 0,
+        marginBottom: showFooterSlot ? FEED_ITEM_GAP : 0,
         // Player clips itself. Keep the under-review banner + ⋮ menu visible.
         overflow: "visible",
       }}

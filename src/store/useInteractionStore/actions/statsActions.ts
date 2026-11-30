@@ -121,7 +121,8 @@ export function createStatsActions(set: StoreSet, get: StoreGet, api: any) {
             );
 
       try {
-        const fromBatch = await api.getBatchMetadata(items);
+        const fromBatch: Record<string, ContentStats> =
+          await api.getBatchMetadata(items);
         if (Object.keys(fromBatch).length > 0) {
           set((state: any) => {
             const merged = { ...state.contentStats } as Record<string, ContentStats>;

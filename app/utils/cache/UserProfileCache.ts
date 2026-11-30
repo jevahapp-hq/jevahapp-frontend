@@ -245,7 +245,7 @@ export class UserProfileCache {
         // uploadedBy is just an ID string — keep the string until we have real profile
         // data. Converting to `{ firstName: "" }` made every card show "Anonymous User"
         // and poisoned the MMKV feed cache.
-        userId = content.uploadedBy.trim();
+        userId = String(content.uploadedBy).trim();
         const isObjectId = /^[0-9a-fA-F]{24}$/.test(userId);
         
         if (isObjectId) {

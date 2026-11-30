@@ -14,8 +14,8 @@ type ProfileLike = {
   firstName?: string;
   lastName?: string;
   email?: string;
-  avatar?: string;
-  avatarUpload?: string;
+  avatar?: string | null;
+  avatarUpload?: string | null;
 };
 
 export function useFeedAuthorDisplay(

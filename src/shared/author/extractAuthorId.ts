@@ -2,7 +2,7 @@ import type { AuthorCarrier, AuthorId } from "./types";
 
 const OBJECT_ID_RE = /^[0-9a-fA-F]{24}$/;
 
-export function isObjectId(value: unknown): value is string {
+export function isObjectId(value: unknown): boolean {
   return typeof value === "string" && OBJECT_ID_RE.test(value.trim());
 }
 

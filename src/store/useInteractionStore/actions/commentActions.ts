@@ -127,7 +127,7 @@ export function createCommentActions(set: StoreSet, api: any) {
         : await ensureAuthenticatedForInteraction({ action: "like" });
       if (!auth.ok) return;
 
-      let rollback: { likes: number; isLiked: boolean } | null = null;
+      let rollback = null as { likes: number; isLiked: boolean } | null;
       set((state: any) => {
         const contentComments = state.comments[contentId] || [];
         const updatedComments = contentComments.map((c: any) => {

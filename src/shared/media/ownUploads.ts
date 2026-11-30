@@ -122,7 +122,7 @@ export function isForgottenUpload(id: string | null | undefined): boolean {
 /** True when this card is a copy of something already deleted on this phone. */
 export function isForgottenMedia(item: unknown): boolean {
   if (typeof item === "string" || typeof item === "number") {
-    return isForgottenUpload(item);
+    return isForgottenUpload(String(item));
   }
   const { ids, urls } = collectForgottenKeys(item);
   return ids.some((id) => deletedIds.has(id)) || urls.some((url) => deletedUrls.has(url));
@@ -249,12 +249,7 @@ export function ingestAccountVideos(raw: unknown, viewerId: string): void {
     const thumb = String(
       video.thumbnailUrl || video.thumbnail || video.imageUrl || fileUrl
     ).trim();
-    const moderationStatus =
-      status === "approved"
-        ? "approved"
-        : status === "pending"
-          ? "pending"
-          : "under_review";
+    const moderationStatus = status === "pending" ? "pending" : "under_review";
 
     rememberOwnUpload({
       _id: id,

@@ -47,20 +47,23 @@ export function getPdfJsExtractorHtml(): string {
     return lines.join("\\n").replace(/\\n{3,}/g, "\\n\\n").trim();
   }
 
-  function b64ToUint8(b64) {
-    var raw = atob(b64);
+  window.__pdfBytes = [];
+  window.__extracting = false;
+
+  window.__appendB64 = function (part) {
+    if (!part) return;
+    var raw = atob(part);
     var arr = new Uint8Array(raw.length);
     for (var i = 0; i < raw.length; i++) arr[i] = raw.charCodeAt(i);
-    return arr;
-  }
-
-  window.__pdfB64 = "";
-  window.__extracting = false;
+    window.__pdfBytes.push(arr);
+  };
 
   window.__extractPdf = function () {
     if (window.__extracting) return;
-    var b64 = window.__pdfB64 || "";
-    if (!b64) {
+    var parts = window.__pdfBytes || [];
+    var total = 0;
+    for (var p = 0; p < parts.length; p++) total += parts[p].length;
+    if (!total) {
       post({ type: "error", message: "No PDF data" });
       return;
     }
@@ -72,9 +75,17 @@ export function getPdfJsExtractorHtml(): string {
     pdfjsLib.GlobalWorkerOptions.workerSrc =
       "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js";
 
+    var data = new Uint8Array(total);
+    var offset = 0;
+    for (var q = 0; q < parts.length; q++) {
+      data.set(parts[q], offset);
+      offset += parts[q].length;
+    }
+    window.__pdfBytes = [];
+
     pdfjsLib
       .getDocument({
-        data: b64ToUint8(b64),
+        data: data,
         disableRange: true,
         disableStream: true,
         isEvalSupported: false,
@@ -87,7 +98,6 @@ export function getPdfJsExtractorHtml(): string {
           if (i > total) {
             post({ type: "done", totalPages: total });
             window.__extracting = false;
-            window.__pdfB64 = "";
             return;
           }
           pdf.getPage(i).then(function (page) {

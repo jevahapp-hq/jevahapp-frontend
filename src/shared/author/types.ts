@@ -22,7 +22,7 @@ export type AuthorCarrier = {
   author?: string | Record<string, any> | null;
   authorInfo?: Record<string, any> | null;
   speaker?: string | null;
-  speakerAvatar?: string | null;
+  speakerAvatar?: string | number | { uri: string } | null;
   userAvatar?: string | null;
   uploadedByName?: string | null;
   authorName?: string | null;

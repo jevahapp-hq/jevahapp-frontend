@@ -18,7 +18,7 @@ export default function AccountHeader({
   onPressProfile,
 }: AccountHeaderProps) {
   const [avatarError, setAvatarError] = useState(false);
-  const avatarUrl = user ? getAvatarUrl(user) ?? undefined : undefined;
+  const avatarUrl = user ? (getAvatarUrl(user) ?? undefined) : undefined;
 
   useEffect(() => {
     setAvatarError(false);
@@ -92,5 +92,3 @@ export default function AccountHeader({
     </View>
   );
 }
-
-

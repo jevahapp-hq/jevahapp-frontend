@@ -46,7 +46,9 @@ export function loadNarrationTimings(
   if (!url) return Promise.resolve([]);
   const cached = timingCache.get(url);
   if (cached) return cached;
-  const pending = fetch(url)
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 4000);
+  const pending = fetch(url, { signal: controller.signal })
     .then(async (res) => {
       if (!res.ok) return [];
       const body = (await res.json()) as { verses?: unknown };
@@ -56,7 +58,8 @@ export function loadNarrationTimings(
       timingCache.delete(url);
       console.warn("Bible narration timings failed", error);
       return [];
-    });
+    })
+    .finally(() => clearTimeout(timer));
   timingCache.set(url, pending);
   return pending;
 }

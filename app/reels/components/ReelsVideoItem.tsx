@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { memo, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type MutableRefObject } from "react";
 import {
   Pressable,
@@ -414,6 +415,12 @@ export const ReelsVideoItem = memo((props: ReelsVideoItemProps) => {
       )}
 
       <View pointerEvents="box-none" style={styles.chrome}>
+          <LinearGradient
+            pointerEvents="none"
+            colors={["rgba(0,0,0,0)", "rgba(0,0,0,0.28)", "rgba(0,0,0,0.72)"]}
+            locations={[0, 0.42, 1]}
+            style={[styles.captionShade, { height: Math.round(screenHeight * 0.38) }]}
+          />
           <ReelsActionButtons
             videoKey={videoKey}
             modalKey={modalKey}
@@ -550,6 +557,13 @@ const styles = StyleSheet.create({
     zIndex: 30,
     elevation: 40,
     backgroundColor: "transparent",
+  },
+  captionShade: {
+    position: "absolute",
+    left: 0,
+    right: 0,
+    bottom: 0,
+    zIndex: 1,
   },
 });
 
