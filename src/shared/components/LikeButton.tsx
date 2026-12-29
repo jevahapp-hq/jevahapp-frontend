@@ -75,9 +75,10 @@ const LikeButton: React.FC<LikeButtonProps> = ({
 
     try {
       // Use unified contentInteractionAPI (handles type mapping/auth/fallbacks)
-      const apiResult = await contentInteractionAPI.toggleLike(
+      const apiResult = await contentInteractionAPI.setLike(
         contentId,
-        contentType
+        contentType,
+        newLiked
       );
 
       if (typeof apiResult?.liked === "boolean") {

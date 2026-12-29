@@ -11,7 +11,7 @@ import { DeleteMediaConfirmation } from "../../../../app/components/DeleteMediaC
 import { useCommentModal } from "../../../../app/context/CommentModalContext";
 import { useAdvancedAudioPlayer } from "../../../../app/hooks/useAdvancedAudioPlayer";
 import {
-    useContentCount,
+    useContentStats,
     useUserInteraction,
 } from "../../../../app/store/useInteractionStore";
 import { useGlobalAudioPlayerStore, type AudioTrack } from "../../../../app/store/useGlobalAudioPlayerStore";
@@ -329,15 +329,11 @@ export const MusicCard: React.FC<MusicCardProps> = ({
 
   // Derive current view and comment counts from store if available
   const contentIdForViews = String(audio._id || "");
-  const viewsFromStore = contentIdForViews
-    ? useContentCount(contentIdForViews, "views")
-    : 0;
-  const savesFromStore = contentIdForViews
-    ? useContentCount(contentIdForViews, "saves")
-    : 0;
-  const likesFromStore = contentIdForViews
-    ? useContentCount(contentIdForViews, "likes")
-    : 0;
+  const statsFromStore = useContentStats(contentIdForViews);
+  const viewsFromStore = statsFromStore?.views;
+  const savesFromStore = statsFromStore?.saves;
+  const likesFromStore = statsFromStore?.likes;
+  const commentsFromStore = statsFromStore?.comments;
   const savedFromStore = contentIdForViews
     ? useUserInteraction(contentIdForViews, "saved")
     : false;
@@ -346,26 +342,6 @@ export const MusicCard: React.FC<MusicCardProps> = ({
     : false;
   useHydrateContentStats(contentId, audio.contentType || "media");
   const isLoadingStats = useLoadingStats(contentId);
-
-  // Ensure saved state is hydrated when card mounts (persists highlight after tab switch)
-  useEffect(() => {
-    try {
-      const {
-        loadContentStats,
-      } = require("../../../../app/store/useInteractionStore");
-      const loadFn = loadContentStats as any as (
-        id: string,
-        type?: string
-      ) => Promise<void>;
-      if (contentId) {
-        loadFn(contentId, audio.contentType || "media");
-      }
-    } catch {}
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [contentId]);
-  const commentsFromStore = contentIdForViews
-    ? useContentCount(contentIdForViews, "comments")
-    : 0;
 
   // Record a qualified view when playback crosses 3s or 25%, or on completion
   useEffect(() => {
@@ -544,9 +520,9 @@ export const MusicCard: React.FC<MusicCardProps> = ({
               </View>
             </View>
             <CardFooterActions
-              viewCount={viewsFromStore || audio.views || 0}
+              viewCount={viewsFromStore ?? audio.views ?? 0}
               liked={!!likedFromStore}
-              likeCount={likesFromStore || audio.likes || 0}
+              likeCount={likesFromStore ?? audio.likes ?? 0}
               likeBurstKey={likeBurstKey}
               likeColor="#D22A2A"
               onLike={() => {
@@ -556,7 +532,7 @@ export const MusicCard: React.FC<MusicCardProps> = ({
                 }
                 onLike(audio);
               }}
-              commentCount={commentsFromStore || audio.comments || 0}
+              commentCount={commentsFromStore ?? audio.comments ?? 0}
               onComment={() => {
                 try {
                   console.log("🗨️ Comment icon pressed (music)", {
@@ -569,7 +545,7 @@ export const MusicCard: React.FC<MusicCardProps> = ({
                 onComment && onComment(audio);
               }}
               saved={!!savedFromStore}
-              saveCount={savesFromStore || audio.saves || 0}
+              saveCount={savesFromStore ?? audio.saves ?? 0}
               onSave={() => {
                 onSave(audio);
               }}

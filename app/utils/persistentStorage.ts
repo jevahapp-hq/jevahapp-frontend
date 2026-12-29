@@ -207,21 +207,48 @@ export const clearAllPersistedData = async () => {
   try {
     await AsyncStorage.multiRemove([
       "globalVideoStats",
-      "globalViewedVideos", 
+      "globalViewedVideos",
+      "globalViewedAudio",
       "globalMediaList",
       "globalFavoriteCounts",
+      "mediaList",
+      "userLibraryItems",
+      "userDownloadedItems",
+      "@jevahapp_playlists",
+      "@jevahapp_global_audio_player",
+      "content-cache-store",
+      "copyrightFreeSongsCache_v1",
+      "search_history",
+      "trending_searches",
+      "myGroups",
+      "audioMuteState",
+      "lastEmail",
+      "lastLoginAt",
+      "rememberMe",
+      "resetCode",
+      "resetToken",
+      "onboardingSeen",
+      "authToken",
+      "loginProvider",
       // Keep old keys for backward compatibility during transition
       "videoStats",
       "viewedVideos"
     ]);
-    
-    // Clear all user favorites
+
     const allKeys = await AsyncStorage.getAllKeys();
-    const userFavoriteKeys = allKeys.filter(key => key.startsWith("userFavorites_"));
-    if (userFavoriteKeys.length > 0) {
-      await AsyncStorage.multiRemove(userFavoriteKeys);
+    const userScopedKeys = allKeys.filter(
+      (key) =>
+        key.startsWith("userFavorites_") ||
+        key.startsWith("userLikes_") ||
+        key.startsWith("userSaves_") ||
+        key.startsWith("cache.notifications.") ||
+        key.startsWith("comments-") ||
+        key.startsWith("comments-cache-")
+    );
+    if (userScopedKeys.length > 0) {
+      await AsyncStorage.multiRemove(userScopedKeys);
     }
-    
+
     console.log("✅ All persisted data cleared");
   } catch (err) {
     console.error("❌ Failed to clear persisted data:", err);

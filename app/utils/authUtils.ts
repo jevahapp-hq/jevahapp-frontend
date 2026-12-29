@@ -14,7 +14,29 @@ export interface UserInfo {
   email: string;
 }
 
+export type LoginProvider = "email" | "clerk";
+
+const LOGIN_PROVIDER_KEY = "loginProvider";
+
 export const authUtils = {
+  async setLoginProvider(provider: LoginProvider): Promise<void> {
+    try {
+      await AsyncStorage.setItem(LOGIN_PROVIDER_KEY, provider);
+    } catch (error) {
+      console.warn("⚠️ Failed to store login provider:", error);
+    }
+  },
+
+  async getLoginProvider(): Promise<LoginProvider | null> {
+    try {
+      const provider = await AsyncStorage.getItem(LOGIN_PROVIDER_KEY);
+      return provider === "email" || provider === "clerk" ? provider : null;
+    } catch (error) {
+      console.warn("⚠️ Failed to read login provider:", error);
+      return null;
+    }
+  },
+
   /**
    * Wait for user data to be available after OAuth flow
    */
@@ -253,6 +275,8 @@ export const authUtils = {
    * Store authentication tokens and user data
    */
   async storeAuthData(result: any, userInfo: UserInfo) {
+    await this.setLoginProvider("clerk");
+
     // Store the JWT token from your backend
     if (result.token) {
       await SecureStore.setItemAsync("jwt", result.token);
@@ -303,6 +327,7 @@ export const authUtils = {
     await AsyncStorage.removeItem("token");
     await AsyncStorage.removeItem("userToken");
     await AsyncStorage.removeItem("user");
+    await AsyncStorage.removeItem(LOGIN_PROVIDER_KEY);
     await SecureStore.deleteItemAsync("jwt");
 
     // Clear user-specific interaction data

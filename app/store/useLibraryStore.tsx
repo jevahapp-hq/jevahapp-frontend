@@ -28,6 +28,7 @@ interface LibraryStore {
   // Actions
   addToLibrary: (item: LibraryItem) => Promise<void>;
   removeFromLibrary: (itemId: string) => Promise<void>;
+  clearLibrary: () => Promise<void>;
   isItemSaved: (itemId: string) => boolean;
   loadSavedItems: () => Promise<void>;
   getSavedItemsByType: (contentType: string) => LibraryItem[];
@@ -122,6 +123,15 @@ export const useLibraryStore = create<LibraryStore>((set, get) => ({
   getAllSavedItems: () => {
     const { savedItems } = get();
     return Array.isArray(savedItems) ? savedItems : [];
+  },
+
+  clearLibrary: async () => {
+    set({ savedItems: [], isLoaded: false });
+    try {
+      await AsyncStorage.removeItem(STORAGE_KEY);
+    } catch (error) {
+      console.error("❌ Failed to clear library:", error);
+    }
   },
 }));
 

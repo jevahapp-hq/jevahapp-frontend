@@ -5,7 +5,7 @@ import { Image, Text, TouchableWithoutFeedback, View } from "react-native";
 import { DeleteMediaConfirmation } from "../../../../app/components/DeleteMediaConfirmation";
 import { useCommentModal } from "../../../../app/context/CommentModalContext";
 import {
-    useContentCount,
+    useContentStats,
     useUserInteraction,
 } from "../../../../app/store/useInteractionStore";
 import contentInteractionAPI from "../../../../app/utils/contentInteractionAPI";
@@ -115,31 +115,15 @@ export const EbookCard: React.FC<EbookCardProps> = ({
   const shouldShowImage = !!initialThumb && !imageErrored;
 
   const [likeBurstKey, setLikeBurstKey] = useState(0);
-  const viewCount = useContentCount(contentId, "views") || ebook.views || 0;
-  const commentCount =
-    useContentCount(contentId, "comments") || ebook.comments || 0;
-  const saveCount =
-    useContentCount(contentId, "saves") || (ebook as any)?.saves || 0;
-  const likesFromStore =
-    useContentCount(contentId, "likes") || (ebook as any)?.likes || 0;
+  const statsFromStore = useContentStats(contentId);
+  const viewCount = statsFromStore?.views ?? ebook.views ?? 0;
+  const commentCount = statsFromStore?.comments ?? ebook.comments ?? 0;
+  const saveCount = statsFromStore?.saves ?? (ebook as any)?.saves ?? 0;
+  const likesFromStore = statsFromStore?.likes ?? (ebook as any)?.likes ?? 0;
   const savedFromStore = useUserInteraction(contentId, "saved");
   const likedFromStore = useUserInteraction(contentId, "liked");
   useHydrateContentStats(contentId, "media");
   const isLoadingStats = useLoadingStats(contentId);
-
-  // Hydrate stats on mount to keep saved highlight after tab switches
-  useEffect(() => {
-    try {
-      const {
-        useInteractionStore,
-      } = require("../../../../app/store/useInteractionStore");
-      const loadContentStats = useInteractionStore.getState()
-        .loadContentStats as (id: string, type?: string) => Promise<void>;
-      if (contentId) {
-        loadContentStats(contentId, "media");
-      }
-    } catch {}
-  }, [contentId]);
 
   const handleFavorite = () => {
     try {

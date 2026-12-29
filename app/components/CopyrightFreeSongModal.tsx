@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import { BlurView } from "expo-blur";
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -94,6 +95,7 @@ export default function CopyrightFreeSongModal({
   const [likeCount, setLikeCount] = useState(song?.likeCount || song?.likes || 0);
   const [viewCount, setViewCount] = useState(song?.viewCount || song?.views || 0);
   const [isTogglingLike, setIsTogglingLike] = useState(false);
+  const isTogglingLikeRef = useRef(false);
   const [hasTrackedView, setHasTrackedView] = useState(false); // Track if view has been recorded
   const isRecordingViewRef = useRef(false); // Prevent concurrent view recording requests
 
@@ -266,8 +268,18 @@ export default function CopyrightFreeSongModal({
     let isActive = true;
     let socket: any = null;
     let handleRealtimeUpdate: ((data: any) => void) | null = null;
+    let currentUserId: string | null = null;
 
     const initSocket = async () => {
+      try {
+        const rawUser = await AsyncStorage.getItem("user");
+        if (rawUser) {
+          const user = JSON.parse(rawUser);
+          const id = user?._id || user?.id || user?.userId;
+          currentUserId = id ? String(id) : null;
+        }
+      } catch {}
+
       try {
         const token = await TokenUtils.getAuthToken();
         if (!token || !isActive) return;
@@ -303,10 +315,10 @@ export default function CopyrightFreeSongModal({
           try {
             if (!data || data.songId !== songId) return;
 
-            // Backend WebSocket event format: { songId, likeCount, viewCount, liked }
+            // Counts are global: always apply likeCount
             if (typeof data.likeCount === "number") {
               setLikeCount((prev: number) =>
-                Number.isFinite(data.likeCount) ? data.likeCount : prev
+                Number.isFinite(data.likeCount) ? Math.max(0, data.likeCount) : prev
               );
             }
 
@@ -316,8 +328,23 @@ export default function CopyrightFreeSongModal({
               );
             }
 
-            if (typeof data.liked === "boolean") {
-              setIsLiked(data.liked);
+            // Liked state is only for the acting user
+            const incomingLiked =
+              typeof data.userLiked === "boolean"
+                ? data.userLiked
+                : typeof data.liked === "boolean"
+                  ? data.liked
+                  : undefined;
+            if (typeof incomingLiked === "boolean") {
+              const isSelf = data.userId
+                ? Boolean(
+                    currentUserId &&
+                      String(data.userId) === String(currentUserId)
+                  )
+                : typeof data.userLiked === "boolean";
+              if (isSelf) {
+                setIsLiked(incomingLiked);
+              }
             }
           } catch (e) {
             if (__DEV__) console.warn("⚠️ Error applying real-time song update:", e);
@@ -702,7 +729,7 @@ export default function CopyrightFreeSongModal({
 
   // Optimized with useCallback for instant response
   const handleToggleLike = useCallback(async () => {
-    if (!song || isTogglingLike) return;
+    if (!song || isTogglingLikeRef.current) return;
 
     const songId = song._id || song.id;
     if (!songId) {
@@ -710,20 +737,30 @@ export default function CopyrightFreeSongModal({
       return;
     }
 
+    isTogglingLikeRef.current = true;
+    setIsTogglingLike(true);
+
     // Optimistic update FIRST for instant UI feedback
     const previousLiked = isLiked;
     const previousLikeCount = likeCount;
     setIsLiked(!previousLiked);
-    setLikeCount(previousLiked ? previousLikeCount - 1 : previousLikeCount + 1);
+    setLikeCount(
+      previousLiked
+        ? Math.max(0, previousLikeCount - 1)
+        : previousLikeCount + 1
+    );
 
     // Then call API in background
-    setIsTogglingLike(true);
     try {
       const result = await copyrightFreeMusicAPI.toggleLike(songId);
 
       if (result.success && result.data) {
-        setIsLiked(result.data.liked);
-        setLikeCount(result.data.likeCount);
+        setIsLiked(Boolean(result.data.liked));
+        setLikeCount(
+          Number.isFinite(Number(result.data.likeCount))
+            ? Math.max(0, Number(result.data.likeCount))
+            : previousLikeCount
+        );
         if (result.data.viewCount !== undefined) {
           setViewCount(result.data.viewCount);
         }
@@ -740,9 +777,10 @@ export default function CopyrightFreeSongModal({
       setLikeCount(previousLikeCount);
       Alert.alert("Error", "Failed to update like");
     } finally {
+      isTogglingLikeRef.current = false;
       setIsTogglingLike(false);
     }
-  }, [song, isLiked, likeCount, isTogglingLike]);
+  }, [song, isLiked, likeCount]);
 
   const handleDeletePlaylist = async (playlistId: string) => {
     Alert.alert(

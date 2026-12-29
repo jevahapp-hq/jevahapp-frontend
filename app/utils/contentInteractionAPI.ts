@@ -25,6 +25,8 @@ export interface ContentStats {
     shared: boolean;
     viewed: boolean;
   };
+  source?: "feed" | "optimistic" | "server" | "socket";
+  updatedAt?: number;
 }
 
 export interface CommentData {
@@ -129,50 +131,35 @@ class ContentInteractionService {
   }
 
   // ============= LIKE INTERACTIONS =============
-  async toggleLike(
+  private createLikeError(status: number, message: string): Error & { status: number } {
+    const error = new Error(message) as Error & { status: number };
+    error.status = status;
+    return error;
+  }
+
+  private async requestLike(
     contentId: string,
-    contentType: string
+    contentType: string,
+    method: "PUT" | "DELETE" | "POST"
   ): Promise<{ liked: boolean; totalLikes: number }> {
-    // Map content types to backend expected types (move outside try block)
     const backendContentType = this.mapContentTypeToBackend(contentType);
+    const endpoint = `/api/content/${backendContentType}/${contentId}/like`;
+
+    if (!this.isValidObjectId(contentId)) {
+      throw this.createLikeError(400, "Invalid content id");
+    }
 
     try {
-      if (!this.isValidObjectId(contentId)) {
-        return this.fallbackToggleLike(contentId);
-      }
       const headers = await this.getAuthHeaders();
+      const requestUrl = `${this.baseURL}${endpoint}`;
 
-      const requestUrl = `${this.baseURL}/api/content/${backendContentType}/${contentId}/like`;
-      console.log(
-        "📡 TOGGLE LIKE: Making request",
-        JSON.stringify(
-          {
-            url: requestUrl,
-            method: "POST",
-            hasAuth: Boolean((headers as any)?.Authorization),
-            contentTypeHeader: (headers as any)?.["Content-Type"],
-            contentType: backendContentType,
-            contentId,
-          },
-          null,
-          2
-        )
-      );
-
-      // Use the correct endpoint from backend docs
       const response = await fetch(requestUrl, {
-        method: "POST",
+        method,
         headers: {
           ...headers,
           "Content-Type": "application/json",
         },
       });
-
-      console.log(
-        "📡 TOGGLE LIKE: Response status:",
-        response.status,
-        response.statusText
-      );
 
       if (!response.ok) {
         const errorText = await response.text();
@@ -180,103 +167,88 @@ class ContentInteractionService {
         try {
           errorData = JSON.parse(errorText);
         } catch {
-          // Not JSON, use text as message
+          // Non-JSON error body
         }
-        
-        // Handle specific error codes per guide
+
+        const serverMessage =
+          errorData?.message || errorData?.error || errorText || undefined;
+
         if (response.status === 401) {
-          // Token expired or invalid - should trigger token refresh
-          throw new Error("Authentication required. Please log in again.");
-        }
-        
-        if (response.status === 400) {
-          // Invalid content type or content ID
-          // If backend says "Invalid content type: devotional", it means mapping failed
-          if (errorData.message?.includes("Invalid content type")) {
-            console.error(
-              `❌ TOGGLE LIKE: Backend rejected contentType "${backendContentType}". ` +
-              `Original contentType was "${contentType}". ` +
-              `This should have been mapped to "media".`
-            );
-          }
-          throw new Error(errorData.message || `Invalid request: ${errorText}`);
-        }
-        
-        if (response.status === 404) {
-          // Content not found
-          console.warn(
-            `⚠️ TOGGLE LIKE: Content not found (404) for ${backendContentType}/${contentId}`
+          throw this.createLikeError(
+            401,
+            serverMessage || "Authentication required. Please log in again."
           );
-          throw new Error("Content not found");
         }
-        
+        if (response.status === 400) {
+          throw this.createLikeError(
+            400,
+            serverMessage || `Invalid request: ${errorText}`
+          );
+        }
+        if (response.status === 404) {
+          throw this.createLikeError(
+            404,
+            serverMessage || "Content not found"
+          );
+        }
         if (response.status === 429) {
-          // Rate limited - don't rollback, user's action was valid
-          throw new Error("Too many requests. Please wait a moment before liking again.");
+          throw this.createLikeError(
+            429,
+            serverMessage ||
+              "Too many requests. Please wait a moment before liking again."
+          );
         }
-        
-        // Other errors
-        console.error(
-          "❌ TOGGLE LIKE: Request failed",
+
+        throw this.createLikeError(
           response.status,
-          errorText
-        );
-        throw new Error(
-          errorData.message || `HTTP error! status: ${response.status}`
+          serverMessage || `HTTP error! status: ${response.status}`
         );
       }
 
       const result = await response.json();
-      console.log(`✅ Like toggled successfully for ${contentId}:`, result);
+      const data = result?.data || {};
 
-      // FIXED: Parse response strictly per backend format
-      const liked = result.data?.liked ?? false;
-      const totalLikes = result.data?.likeCount ?? 0;
+      if (result?.success === false || !result?.data) {
+        throw this.createLikeError(
+          response.status,
+          result?.message || "Invalid like response"
+        );
+      }
 
-      // Track analytics for backend consolidation
-      const analyticsData = {
-        action: "like_toggle",
-        contentId,
-        contentType: backendContentType,
-        liked,
-        totalLikes,
-        endpoint: `/api/content/${backendContentType}/${contentId}/like`,
-        responseTime: Date.now(),
-        success: true,
-        rawResponse: result, // Include full response for debugging
-      };
-      console.log(
-        "📊 USER_INTERACTION:",
-        JSON.stringify(analyticsData, null, 2)
-      );
+      const liked =
+        typeof data.liked === "boolean"
+          ? data.liked
+          : method === "DELETE"
+            ? false
+            : method === "PUT"
+              ? true
+              : false;
+      const parsedCount = Number(data.likeCount);
+      const totalLikes = Number.isFinite(parsedCount) ? parsedCount : 0;
 
-      return {
-        liked,
-        totalLikes,
-      };
+      return { liked, totalLikes };
     } catch (error) {
-      console.error("Error toggling like:", error);
-      const errorMessage =
-        error instanceof Error ? error.message : String(error);
-
-      // Track error analytics for backend consolidation
-      const errorAnalyticsData = {
-        action: "like_toggle_error",
-        contentId,
-        contentType: backendContentType,
-        error: errorMessage || "Unknown error",
-        endpoint: `/api/content/${backendContentType}/${contentId}/like`,
-        responseTime: Date.now(),
-        success: false,
-      };
-      console.log(
-        "📊 USER_INTERACTION_ERROR:",
-        JSON.stringify(errorAnalyticsData, null, 2)
-      );
-
-      // Fallback to local storage if API fails
-      return this.fallbackToggleLike(contentId);
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      console.warn(`⚠️ LIKE ${method} failed (${endpoint}):`, errorMessage);
+      throw error;
     }
+  }
+
+  // Preferred idempotent write: PUT = like, DELETE = unlike
+  async setLike(
+    contentId: string,
+    contentType: string,
+    liked: boolean
+  ): Promise<{ liked: boolean; totalLikes: number }> {
+    return this.requestLike(contentId, contentType, liked ? "PUT" : "DELETE");
+  }
+
+  // Compatible toggle endpoint (non-idempotent). Prefer setLike.
+  async toggleLike(
+    contentId: string,
+    contentType: string
+  ): Promise<{ liked: boolean; totalLikes: number }> {
+    return this.requestLike(contentId, contentType, "POST");
   }
 
   // ============= SAVE INTERACTIONS =============
@@ -482,61 +454,128 @@ class ContentInteractionService {
   }
 
   // ============= CONTENT METADATA =============
+  private parseMetadataRow(contentId: string, row: any): ContentStats {
+    const stats = row?.stats || {};
+    const userInteractions = row?.userInteractions || {};
+    const legacyInteraction = row?.userInteraction || {};
+
+    const toCount = (value: any): number => {
+      const n = Number(value);
+      return Number.isFinite(n) && n >= 0 ? n : 0;
+    };
+
+    return {
+      contentId,
+      likes: toCount(row?.likes ?? stats.likes ?? row?.likeCount ?? row?.totalLikes),
+      saves: toCount(
+        row?.saves ?? stats.saves ?? row?.bookmarkCount ?? row?.savedCount
+      ),
+      shares: toCount(
+        row?.shares ?? stats.shares ?? row?.shareCount ?? row?.totalShares
+      ),
+      views: toCount(row?.views ?? stats.views ?? row?.viewCount ?? row?.totalViews),
+      comments: toCount(
+        row?.comments ?? stats.comments ?? row?.commentCount ?? row?.totalComments
+      ),
+      userInteractions: {
+        liked: Boolean(
+          userInteractions.liked ??
+            legacyInteraction.hasLiked ??
+            row?.hasLiked ??
+            row?.liked ??
+            false
+        ),
+        saved: Boolean(
+          userInteractions.saved ??
+            legacyInteraction.hasBookmarked ??
+            row?.hasBookmarked ??
+            row?.hasSaved ??
+            false
+        ),
+        shared: Boolean(
+          userInteractions.shared ??
+            legacyInteraction.hasShared ??
+            row?.hasShared ??
+            row?.hasSharedContent ??
+            false
+        ),
+        viewed: Boolean(
+          userInteractions.viewed ??
+            legacyInteraction.hasViewed ??
+            row?.hasViewed ??
+            row?.viewed ??
+            false
+        ),
+      },
+    };
+  }
+
   async getBatchMetadata(
     contentIds: string[],
     contentType: string = "media"
   ): Promise<Record<string, ContentStats>> {
     try {
-      const ids = (contentIds || []).filter((id) => this.isValidObjectId(id));
-      if (ids.length === 0) return {};
+      const uniqueIds = Array.from(
+        new Set((contentIds || []).filter((id) => this.isValidObjectId(id)))
+      );
+      if (uniqueIds.length === 0) return {};
 
       const headers = await this.getAuthHeaders();
       const backendContentType = this.mapContentTypeToBackend(contentType);
-
-      const response = await fetch(
-        `${this.baseURL}/api/content/batch-metadata`,
-        {
-          method: "POST",
-          headers,
-          body: JSON.stringify({
-            contentIds: ids,
-            contentType: backendContentType,
-          }),
-        }
-      );
-
-      if (!response.ok) {
-        console.warn(
-          `⚠️ batch-metadata failed (${response.status}), falling back to per-item`
-        );
-        return {};
-      }
-
-      const payload = await response.json();
-      if (!payload?.success || !Array.isArray(payload?.data)) return {};
-
       const result: Record<string, ContentStats> = {};
-      for (const item of payload.data) {
-        const id = String(item.id || item.contentId || "");
-        if (!id) continue;
-        result[id] = {
-          contentId: id,
-          likes: Number(item.likeCount || 0),
-          saves: Number(item.bookmarkCount || 0),
-          shares: Number(item.shareCount || 0),
-          views: Number(item.viewCount || 0),
-          comments: Number(item.commentCount || 0),
-          userInteractions: {
-            liked: Boolean(item.hasLiked || false),
-            saved: Boolean(item.hasBookmarked || false),
-            shared: Boolean(item.hasShared || false),
-            viewed: Boolean(item.hasViewed || false),
-          },
-        };
+
+      // Contract max: 100 IDs per request
+      for (let i = 0; i < uniqueIds.length; i += 100) {
+        const chunk = uniqueIds.slice(i, i + 100);
+
+        try {
+          const response = await fetch(
+            `${this.baseURL}/api/content/batch-metadata`,
+            {
+              method: "POST",
+              headers,
+              body: JSON.stringify({
+                contentIds: chunk,
+                contentType: backendContentType,
+              }),
+            }
+          );
+
+          if (!response.ok) {
+            console.warn(
+              `⚠️ batch-metadata failed (${response.status}) for ${chunk.length} ids`
+            );
+            continue;
+          }
+
+          const payload = await response.json();
+          if (payload?.success === false) continue;
+
+          const data = payload?.data;
+          if (Array.isArray(data)) {
+            // Legacy array shape
+            for (const item of data) {
+              const id = String(item?.contentId || item?.id || item?._id || "");
+              if (!id) continue;
+              result[id] = this.parseMetadataRow(id, item);
+            }
+          } else if (data && typeof data === "object") {
+            // Contract shape: map keyed by contentId
+            for (const [key, row] of Object.entries<any>(data)) {
+              if (!row || typeof row !== "object") continue;
+              const id = String(row.contentId || row.id || key);
+              if (!id) continue;
+              result[id] = this.parseMetadataRow(id, row);
+            }
+          }
+        } catch (chunkError) {
+          console.warn("⚠️ batch-metadata chunk failed:", chunkError);
+        }
       }
+
       return result;
     } catch (error) {
-      console.warn("⚠️ Error in getBatchMetadata, falling back:", error);
+      console.warn("⚠️ Error in getBatchMetadata:", error);
       return {};
     }
   }
@@ -545,14 +584,14 @@ class ContentInteractionService {
     contentId: string,
     contentType: string
   ): Promise<ContentStats> {
+    const backendContentType = this.mapContentTypeToBackend(contentType);
+
+    if (!this.isValidObjectId(contentId)) {
+      throw this.createLikeError(400, "Invalid content id");
+    }
+
     try {
       const headers = await this.getAuthHeaders();
-      const backendContentType = this.mapContentTypeToBackend(contentType);
-
-      console.log(
-        `🔍 Getting metadata for ${contentId} (${backendContentType})`
-      );
-
       const response = await fetch(
         `${this.baseURL}/api/content/${backendContentType}/${contentId}/metadata`,
         {
@@ -562,38 +601,21 @@ class ContentInteractionService {
       );
 
       if (!response.ok) {
-        console.warn(
-          `⚠️ Metadata endpoint failed (${response.status}), using fallback`
+        throw this.createLikeError(
+          response.status,
+          `Metadata request failed (${response.status})`
         );
-        return this.fallbackGetStats(contentId);
       }
 
       const result = await response.json();
+      if (result?.success === false) {
+        throw new Error(result?.message || "Metadata request failed");
+      }
 
-      // Support both response formats:
-      // 1. Direct format: { success: true, data: { hasLiked, likeCount, ... } }
-      // 2. Nested format: { success: true, data: { userInteraction: { hasLiked }, stats: { likes } } }
-      const data = result.data || {};
-      const userInteraction = data.userInteraction || {};
-      const stats = data.stats || {};
-
-      return {
-        contentId,
-        likes: stats.likes ?? data.likeCount ?? 0,
-        saves: stats.saves ?? data.bookmarkCount ?? 0,
-        shares: stats.shares ?? data.shareCount ?? 0,
-        views: stats.views ?? data.viewCount ?? 0,
-        comments: stats.comments ?? data.commentCount ?? 0,
-        userInteractions: {
-          liked: userInteraction.hasLiked ?? data.hasLiked ?? false,
-          saved: userInteraction.hasBookmarked ?? data.hasBookmarked ?? false,
-          shared: userInteraction.hasShared ?? data.hasShared ?? false,
-          viewed: userInteraction.hasViewed ?? data.hasViewed ?? false,
-        },
-      };
+      return this.parseMetadataRow(contentId, result?.data || {});
     } catch (error) {
-      console.warn("⚠️ Error getting content metadata, using fallback:", error);
-      return this.fallbackGetStats(contentId);
+      console.warn("⚠️ Error getting content metadata:", error);
+      throw error;
     }
   }
 
@@ -1163,30 +1185,6 @@ class ContentInteractionService {
   }
 
   // ============= FALLBACK METHODS (LOCAL STORAGE) =============
-  private async fallbackToggleLike(
-    contentId: string
-  ): Promise<{ liked: boolean; totalLikes: number }> {
-    try {
-      const userId = await this.getCurrentUserId();
-      const key = `userLikes_${userId}`;
-      const likesStr = await AsyncStorage.getItem(key);
-      const likes = likesStr ? JSON.parse(likesStr) : {};
-
-      const isLiked = likes[contentId] || false;
-      likes[contentId] = !isLiked;
-
-      await AsyncStorage.setItem(key, JSON.stringify(likes));
-
-      return {
-        liked: !isLiked,
-        totalLikes: Object.values(likes).filter(Boolean).length,
-      };
-    } catch (error) {
-      console.error("Fallback like toggle failed:", error);
-      return { liked: false, totalLikes: 0 };
-    }
-  }
-
   private async fallbackToggleSave(
     contentId: string
   ): Promise<{ saved: boolean; totalSaves: number }> {

@@ -5,6 +5,7 @@ import {
     MaterialIcons,
 } from "@expo/vector-icons";
 import { ResizeMode, Video } from "expo-av";
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import React, { useEffect, useRef, useState } from "react";
 import {
     Animated,
@@ -333,10 +334,33 @@ const ContentCard: React.FC<ContentCardProps> = ({
       socketManager.setEventHandlers({
         ...originalHandlers,
         onContentReaction: (data: any) => {
-          if (data.contentId === content._id) {
-            setIsLiked(data.liked);
-            setLikeCount(data.count);
-            animateLike();
+          if (data?.contentId === content._id) {
+            const incomingCount = data.likeCount ?? data.totalLikes ?? data.count;
+            if (typeof incomingCount === "number" && Number.isFinite(incomingCount)) {
+              setLikeCount(Math.max(0, incomingCount));
+            }
+
+            const incomingLiked =
+              typeof data.liked === "boolean" ? data.liked : data.userLiked;
+            if (typeof incomingLiked === "boolean") {
+              AsyncStorage.getItem("user")
+                .then((raw) => {
+                  if (!raw) return;
+                  try {
+                    const user = JSON.parse(raw);
+                    const currentUserId = user?._id || user?.id || user?.userId;
+                    if (
+                      currentUserId &&
+                      data.userId &&
+                      String(currentUserId) === String(data.userId)
+                    ) {
+                      setIsLiked(incomingLiked);
+                      if (incomingLiked) animateLike();
+                    }
+                  } catch {}
+                })
+                .catch(() => {});
+            }
           }
           originalHandlers.onContentReaction?.(data);
         },
@@ -515,18 +539,13 @@ const ContentCard: React.FC<ContentCardProps> = ({
     try {
       // Optimistic update
       const newLikedState = !isLiked;
-      const newLikeCount = newLikedState ? likeCount + 1 : likeCount - 1;
+      const newLikeCount = Math.max(0, newLikedState ? likeCount + 1 : likeCount - 1);
 
       setIsLiked(newLikedState);
       setLikeCount(newLikeCount);
       animateLike();
 
-      // Send real-time like
-      if (socketManager) {
-        socketManager.sendLike(content._id, "media");
-      }
-
-      // Call API
+      // Call API (socket is corroboration only, not a write path)
       await onLike(content._id, newLikedState);
     } catch (error) {
       // Revert optimistic update on error

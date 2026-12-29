@@ -44,10 +44,6 @@ export const LazyAllLibrary = React.lazy(
   () => import("../screens/library/AllLibrary")
 );
 
-export const LazyVideoComponent = React.lazy(
-  () => import("../categories/VideoComponent")
-);
-
 export const LazyUploadScreen = React.lazy(
   () => import("../categories/upload")
 );
@@ -62,12 +58,17 @@ export const LazyCommunityScreen = React.lazy(
 
 export const LazyBibleScreen = React.lazy(() => import("../screens/BibleScreen"));
 
+// Home tab content (AllContentTikTok, Music, Hymns, LiveComponent) — load only when Home tab is selected
+export const LazyHomeTabContent = React.lazy(
+  () => import("../categories/HomeTabContent")
+);
+
 // Export wrapped components with Suspense
 export const LibraryScreenWithSuspense = withSuspense(LazyLibraryScreen);
 export const AllLibraryWithSuspense = withSuspense(LazyAllLibrary);
-export const VideoComponentWithSuspense = withSuspense(LazyVideoComponent);
 export const UploadScreenWithSuspense = withSuspense(LazyUploadScreen);
 export const ReelsviewscrollWithSuspense = withSuspense(LazyReelsviewscroll);
 export const CommunityScreenWithSuspense = withSuspense(LazyCommunityScreen);
 export const BibleScreenWithSuspense = withSuspense(LazyBibleScreen);
+export const HomeTabContentWithSuspense = withSuspense(LazyHomeTabContent);
 

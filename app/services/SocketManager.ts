@@ -1,3 +1,4 @@
+import AsyncStorage from "@react-native-async-storage/async-storage";
 import io, { Socket } from "socket.io-client";
 import TokenUtils from "../utils/tokenUtils";
 import NotificationService from "./NotificationService";
@@ -15,6 +16,7 @@ interface SocketManagerConfig {
 }
 
 class SocketManager {
+  private static activeInstances = new Set<SocketManager>();
   private socket: Socket | null = null;
   private authToken: string;
   private serverUrl: string;
@@ -24,6 +26,7 @@ class SocketManager {
   constructor(config: SocketManagerConfig) {
     this.serverUrl = config.serverUrl;
     this.authToken = config.authToken;
+    SocketManager.activeInstances.add(this);
 
     // Validate configuration
     if (!this.serverUrl || !this.authToken) {
@@ -34,6 +37,15 @@ class SocketManager {
         tokenLength: this.authToken?.length || 0,
       });
     }
+  }
+
+  static disconnectAll(): void {
+    for (const instance of Array.from(SocketManager.activeInstances)) {
+      try {
+        instance.disconnect();
+      } catch {}
+    }
+    SocketManager.activeInstances.clear();
   }
 
   async connect(): Promise<void> {
@@ -203,6 +215,15 @@ class SocketManager {
       this.handleContentReaction(data);
     });
 
+    // Contract like corroboration events
+    this.socket.on("like-updated", (data: any) => {
+      void this.handleLikeUpdate(data);
+    });
+
+    this.socket.on("content-like-update", (data: any) => {
+      void this.handleLikeUpdate(data);
+    });
+
     this.socket.on("content-comment", (data) => {
       console.log("Real-time comment received:", data);
       this.handleContentComment(data);
@@ -318,29 +339,12 @@ class SocketManager {
     }
   }
 
-  // Real-time interactions
-  // Note: This is a fire-and-forget operation. If it fails, the HTTP API will handle it.
-  // Optimistic updates in the UI are not blocked by socket errors.
-  sendLike(contentId: string, contentType: string): void {
-    if (this.socket && this.socket.connected) {
-      try {
-        this.socket.emit("content-reaction", {
-          contentId,
-          contentType,
-          actionType: "like",
-        });
-        if (__DEV__) {
-          console.log(`❤️ Sent like via socket: ${contentType}:${contentId}`);
-        }
-      } catch (error) {
-        // Don't throw - this is a non-blocking real-time update
-        // The HTTP API call will handle the like, so we can safely ignore socket errors
-        if (__DEV__) {
-          console.warn("⚠️ Socket like send failed (HTTP will handle):", error);
-        }
-      }
-    } else if (__DEV__) {
-      console.log("📡 Socket not connected, skipping real-time like (HTTP will handle)");
+  // Sockets are for live corroboration only — likes are written via HTTP PUT/DELETE.
+  sendLike(_contentId: string, _contentType: string): void {
+    if (__DEV__) {
+      console.warn(
+        "⚠️ SocketManager.sendLike ignored: likes must be written via HTTP PUT/DELETE"
+      );
     }
   }
 
@@ -362,15 +366,61 @@ class SocketManager {
   }
 
   // Event handlers (to be implemented by components)
-  public handleContentReaction(data: any): void {
-    // Update interaction store with real-time data
+  private static async getCurrentUserId(): Promise<string | null> {
     try {
+      const raw = await AsyncStorage.getItem("user");
+      if (!raw) return null;
+      const user = JSON.parse(raw);
+      const id = user?._id || user?.id || user?.userId;
+      return id ? String(id) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  private static async applyLikeToStore(data: any): Promise<void> {
+    try {
+      if (!data?.contentId) return;
       const { useInteractionStore } = require("../store/useInteractionStore");
       const store = useInteractionStore.getState();
+      const currentUserId = await SocketManager.getCurrentUserId();
+      store.applySocketLikeUpdate(data, currentUserId);
+    } catch (error) {
+      console.error("Error applying like-update socket event:", error);
+    }
+  }
 
-      if (data.contentId && data.actionType === "like") {
-        // Update like count in real-time
-        store.refreshContentStats(data.contentId);
+  public async handleLikeUpdate(data: any): Promise<void> {
+    await SocketManager.applyLikeToStore(data);
+
+    // Notify component-level override (e.g. cards with local state)
+    if (this.handleContentReaction !== SocketManager.prototype.handleContentReaction) {
+      try {
+        this.handleContentReaction(data);
+      } catch {}
+    }
+  }
+
+  public handleContentReaction(data: any): void {
+    // Update interaction store with real-time data (corroboration only, never a write path)
+    try {
+      if (!data?.contentId) return;
+
+      const hasCount =
+        typeof data.likeCount === "number" ||
+        typeof data.totalLikes === "number";
+
+      if (hasCount) {
+        void SocketManager.applyLikeToStore({
+          contentId: data.contentId,
+          likeCount: data.likeCount ?? data.totalLikes,
+          liked: data.liked,
+          userLiked: data.userLiked,
+          userId: data.userId,
+        });
+      } else if (data.actionType === "like") {
+        const { useInteractionStore } = require("../store/useInteractionStore");
+        useInteractionStore.getState().refreshContentStats(data.contentId);
       }
     } catch (error) {
       console.error("Error updating store from socket:", error);
@@ -472,6 +522,7 @@ class SocketManager {
   }
 
   disconnect(): void {
+    SocketManager.activeInstances.delete(this);
     if (this.socket) {
       this.socket.disconnect();
       this.socket = null;

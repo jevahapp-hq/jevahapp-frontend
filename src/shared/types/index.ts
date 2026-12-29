@@ -53,6 +53,14 @@ export interface MediaItem extends BaseEntity {
   likeCount?: number;
   totalLikes?: number;
   commentCount?: number;
+  hasLiked?: boolean;
+  liked?: boolean;
+  userInteractions?: {
+    liked?: boolean;
+    saved?: boolean;
+    shared?: boolean;
+    viewed?: boolean;
+  };
 }
 
 // Content type definitions

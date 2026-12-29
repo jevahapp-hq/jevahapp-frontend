@@ -73,6 +73,42 @@ interface InteractionState {
     contentType?: string,
     options?: { forceRefresh?: boolean }
   ) => Promise<void>;
+  seedContentStats: (
+    items: Array<{
+      id?: string;
+      _id?: string;
+      likeCount?: number;
+      likes?: number;
+      totalLikes?: number;
+      saves?: number;
+      saved?: number;
+      shares?: number;
+      shears?: number;
+      views?: number;
+      viewCount?: number;
+      totalViews?: number;
+      comments?: number;
+      comment?: number;
+      commentCount?: number;
+      hasLiked?: boolean;
+      liked?: boolean;
+      hasSaved?: boolean;
+      hasShared?: boolean;
+      hasViewed?: boolean;
+      userInteractions?: Partial<ContentStats["userInteractions"]>;
+    }>
+  ) => void;
+  applySocketLikeUpdate: (
+    data: {
+      contentId?: string;
+      likeCount?: number;
+      totalLikes?: number;
+      liked?: boolean;
+      userLiked?: boolean;
+      userId?: string;
+    },
+    currentUserId?: string | null
+  ) => void;
   // Optimistic mutation helper
   mutateStats: (
     contentId: string,
@@ -117,11 +153,24 @@ export const useInteractionStore = create<InteractionState>()(
       contentType: string
     ): Promise<{ liked: boolean; totalLikes: number }> => {
       const key = `${contentId}_like`;
-      // Optimistic UI
-      set((state) => {
-        const s =
-          state.contentStats[contentId] ||
-          ({
+
+      // Ignore repeat taps while the request is in flight
+      if (get().loadingInteraction[key] === true) {
+        const current = get().contentStats[contentId];
+        return {
+          liked: current?.userInteractions?.liked ?? false,
+          totalLikes: current?.likes ?? 0,
+        };
+      }
+
+      const previous: ContentStats = get().contentStats[contentId]
+        ? {
+            ...get().contentStats[contentId],
+            userInteractions: {
+              ...get().contentStats[contentId].userInteractions,
+            },
+          }
+        : {
             contentId,
             likes: 0,
             saves: 0,
@@ -134,41 +183,55 @@ export const useInteractionStore = create<InteractionState>()(
               shared: false,
               viewed: false,
             },
-          } as ContentStats);
-        const liked = !s.userInteractions.liked;
-        const likes = Math.max(0, (s.likes || 0) + (liked ? 1 : -1));
-        return {
-          contentStats: {
-            ...state.contentStats,
-            [contentId]: {
-              ...s,
-              likes,
-              userInteractions: { ...s.userInteractions, liked },
+            source: "server",
+            updatedAt: Date.now(),
+          };
+
+      const nextLiked = !previous.userInteractions.liked;
+      const optimisticLikes = Math.max(
+        0,
+        (previous.likes || 0) + (nextLiked ? 1 : -1)
+      );
+
+      // Optimistic UI
+      set((state) => ({
+        contentStats: {
+          ...state.contentStats,
+          [contentId]: {
+            ...previous,
+            likes: optimisticLikes,
+            userInteractions: {
+              ...previous.userInteractions,
+              liked: nextLiked,
             },
+            source: "optimistic",
+            updatedAt: Date.now(),
           },
-          loadingInteraction: { ...state.loadingInteraction, [key]: true },
-        };
-      });
+        },
+        loadingInteraction: { ...state.loadingInteraction, [key]: true },
+      }));
 
       try {
-        const result = await contentInteractionAPI.toggleLike(
+        const result = await contentInteractionAPI.setLike(
           contentId,
-          contentType
+          contentType,
+          nextLiked
         );
-        // Reconcile with server
+        // Reconcile with server truth
         set((state) => {
-          const s = state.contentStats[contentId];
-          if (!s) return state;
+          const s = state.contentStats[contentId] || previous;
           return {
             contentStats: {
               ...state.contentStats,
               [contentId]: {
                 ...s,
-                likes: result.totalLikes,
+                likes: Math.max(0, result.totalLikes),
                 userInteractions: {
                   ...s.userInteractions,
                   liked: result.liked,
                 },
+                source: "server",
+                updatedAt: Date.now(),
               },
             },
             loadingInteraction: { ...state.loadingInteraction, [key]: false },
@@ -179,31 +242,22 @@ export const useInteractionStore = create<InteractionState>()(
           liked: latest?.userInteractions?.liked ?? result.liked,
           totalLikes: latest?.likes ?? result.totalLikes,
         };
-      } catch (error) {
-        console.error("Error toggling like:", error);
-        // Revert on failure
-        set((state) => {
-          const s = state.contentStats[contentId];
-          if (!s) return state;
-          const liked = !s.userInteractions.liked;
-          const likes = Math.max(0, (s.likes || 0) + (liked ? 1 : -1));
-          return {
-            contentStats: {
-              ...state.contentStats,
-              [contentId]: {
-                ...s,
-                likes,
-                userInteractions: { ...s.userInteractions, liked },
-              },
-            },
-            loadingInteraction: { ...state.loadingInteraction, [key]: false },
-          };
-        });
-        // Return current state (may have been rolled back)
-        const currentState = get().contentStats[contentId];
+      } catch (error: any) {
+        console.warn(
+          `⚠️ Like failed (status ${error?.status ?? "unknown"}), rolling back:`,
+          error?.message || error
+        );
+        // Roll back to the last corroborated state
+        set((state) => ({
+          contentStats: {
+            ...state.contentStats,
+            [contentId]: previous,
+          },
+          loadingInteraction: { ...state.loadingInteraction, [key]: false },
+        }));
         return {
-          liked: currentState?.userInteractions?.liked ?? false,
-          totalLikes: currentState?.likes ?? 0,
+          liked: previous.userInteractions.liked,
+          totalLikes: previous.likes,
         };
       }
     },
@@ -590,7 +644,7 @@ export const useInteractionStore = create<InteractionState>()(
     loadContentStats: async (
       contentId: string,
       contentType: string = "media",
-      options?: { forceRefresh?: boolean }
+      _options?: { forceRefresh?: boolean }
     ) => {
       const key = `${contentId}_stats`;
       set((state) => ({
@@ -605,45 +659,30 @@ export const useInteractionStore = create<InteractionState>()(
         set((state) => {
           const existing = state.contentStats[contentId];
 
-          // If forceRefresh is true OR this is a fresh load (no existing stats),
-          // trust the backend as source of truth (ensures persistence after refresh)
-          // Otherwise, use OR merge during active session to prevent flickering
-          const isFreshLoad = !existing;
-          const shouldTrustBackend = options?.forceRefresh || isFreshLoad;
-
-          // ✅ Check if there's an active like/save interaction in progress
-          // This prevents overwriting optimistic updates with stale server data
+          // Preserve in-flight optimistic like/save state; otherwise server wins
           const likeKey = `${contentId}_like`;
           const saveKey = `${contentId}_save`;
           const hasActiveLike = state.loadingInteraction[likeKey] === true;
           const hasActiveSave = state.loadingInteraction[saveKey] === true;
 
           const existingLiked = existing?.userInteractions?.liked ?? false;
-          const statsLiked = stats.userInteractions?.liked ?? false;
           const existingSaved = existing?.userInteractions?.saved ?? false;
-          const statsSaved = stats.userInteractions?.saved ?? false;
-          const existingShared = existing?.userInteractions?.shared ?? false;
-          const statsShared = stats.userInteractions?.shared ?? false;
-          const existingViewed = existing?.userInteractions?.viewed ?? false;
-          const statsViewed = stats.userInteractions?.viewed ?? false;
 
           const merged: ContentStats = {
             contentId,
-            // Counts: Use max during active session to prevent UI regression, but trust server on fresh load
-            likes: shouldTrustBackend ? (stats.likes ?? 0) : Math.max(existing?.likes ?? 0, stats.likes ?? 0),
-            saves: shouldTrustBackend ? (stats.saves ?? 0) : Math.max(existing?.saves ?? 0, stats.saves ?? 0),
-            shares: shouldTrustBackend ? (stats.shares ?? 0) : Math.max(existing?.shares ?? 0, stats.shares ?? 0),
-            views: shouldTrustBackend ? (stats.views ?? 0) : Math.max(existing?.views ?? 0, stats.views ?? 0),
-            comments: shouldTrustBackend ? (stats.comments ?? 0) : Math.max(existing?.comments ?? 0, stats.comments ?? 0),
-            // User interactions: Trust server UNLESS there's an active interaction in progress
-            // This prevents overwriting optimistic updates with stale server data during toggles
+            likes: hasActiveLike ? (existing?.likes ?? stats.likes) : stats.likes,
+            saves: hasActiveSave ? (existing?.saves ?? stats.saves) : stats.saves,
+            shares: stats.shares,
+            views: stats.views,
+            comments: stats.comments,
             userInteractions: {
-              // ✅ Preserve optimistic state if interaction is in progress, otherwise trust server
-              liked: hasActiveLike ? (existingLiked ?? false) : (stats.userInteractions?.liked ?? existingLiked ?? false),
-              saved: hasActiveSave ? (existingSaved ?? false) : (stats.userInteractions?.saved ?? existingSaved ?? false),
-              shared: stats.userInteractions?.shared ?? existingShared ?? false,
-              viewed: stats.userInteractions?.viewed ?? existingViewed ?? false,
+              liked: hasActiveLike ? existingLiked : stats.userInteractions.liked,
+              saved: hasActiveSave ? existingSaved : stats.userInteractions.saved,
+              shared: stats.userInteractions.shared,
+              viewed: stats.userInteractions.viewed,
             },
+            source: "server",
+            updatedAt: Date.now(),
           };
 
           return {
@@ -652,12 +691,8 @@ export const useInteractionStore = create<InteractionState>()(
           };
         });
       } catch (error) {
-        console.warn(
-          "⚠️ Error loading content stats, using safe merge:",
-          error
-        );
+        console.warn("⚠️ Error loading content stats, keeping previous state:", error);
         set((state) => {
-          // Keep existing stats if present; otherwise initialize to zeros
           const existing = state.contentStats[contentId];
           const fallback: ContentStats =
             existing ||
@@ -677,7 +712,7 @@ export const useInteractionStore = create<InteractionState>()(
             } as ContentStats);
           return {
             contentStats: { ...state.contentStats, [contentId]: fallback },
-            loadingStats: { ...state.loadingStats, [contentId]: false },
+            loadingStats: { ...state.loadingStats, [key]: false },
           };
         });
       }
@@ -686,73 +721,176 @@ export const useInteractionStore = create<InteractionState>()(
     loadBatchContentStats: async (
       contentIds: string[],
       contentType: string = "media",
-      options?: { forceRefresh?: boolean }
+      _options?: { forceRefresh?: boolean }
     ) => {
       try {
         const fromBatch = await contentInteractionAPI.getBatchMetadata(
           contentIds,
           contentType
         );
-        if (Object.keys(fromBatch).length > 0) {
-          set((state) => {
-            const merged = { ...state.contentStats } as Record<
-              string,
-              ContentStats
-            >;
-            for (const [id, stats] of Object.entries(fromBatch)) {
-              const existing = state.contentStats[id];
-              
-              // Trust backend on fresh loads or forced refresh (ensures persistence)
-              const isFreshLoad = !existing;
-              const shouldTrustBackend = options?.forceRefresh || isFreshLoad;
+        if (Object.keys(fromBatch).length === 0) return;
 
-              const existingLiked = existing?.userInteractions?.liked ?? false;
-              const statsLiked = stats.userInteractions?.liked ?? false;
-              const existingSaved = existing?.userInteractions?.saved ?? false;
-              const statsSaved = stats.userInteractions?.saved ?? false;
-              const existingShared =
-                existing?.userInteractions?.shared ?? false;
-              const statsShared = stats.userInteractions?.shared ?? false;
-              const existingViewed =
-                existing?.userInteractions?.viewed ?? false;
-              const statsViewed = stats.userInteractions?.viewed ?? false;
+        set((state) => {
+          const merged = { ...state.contentStats } as Record<
+            string,
+            ContentStats
+          >;
+          for (const [id, stats] of Object.entries(fromBatch)) {
+            const existing = state.contentStats[id];
+            const likeKey = `${id}_like`;
+            const saveKey = `${id}_save`;
+            const hasActiveLike = state.loadingInteraction[likeKey] === true;
+            const hasActiveSave = state.loadingInteraction[saveKey] === true;
 
-              merged[id] = {
-                contentId: id,
-                // Counts: Use max during active session to prevent UI regression, but trust server on fresh load
-                likes: shouldTrustBackend ? (stats.likes ?? 0) : Math.max(existing?.likes ?? 0, stats.likes ?? 0),
-                saves: shouldTrustBackend ? (stats.saves ?? 0) : Math.max(existing?.saves ?? 0, stats.saves ?? 0),
-                shares: shouldTrustBackend ? (stats.shares ?? 0) : Math.max(existing?.shares ?? 0, stats.shares ?? 0),
-                views: shouldTrustBackend ? (stats.views ?? 0) : Math.max(existing?.views ?? 0, stats.views ?? 0),
-                comments: shouldTrustBackend ? (stats.comments ?? 0) : Math.max(existing?.comments ?? 0, stats.comments ?? 0),
-                // User interactions: ALWAYS trust server (ensures persistence after logout/login)
-                // Server is source of truth - this is what makes heart stay red after login
-                userInteractions: {
-                  liked: stats.userInteractions?.liked ?? false, // ⭐ Server is source of truth
-                  saved: stats.userInteractions?.saved ?? false, // ⭐ Server is source of truth
-                  shared: stats.userInteractions?.shared ?? false, // ⭐ Server is source of truth
-                  viewed: stats.userInteractions?.viewed ?? false, // ⭐ Server is source of truth
-                },
-              } as ContentStats;
-            }
-            return { contentStats: merged };
-          });
-          return;
-        }
-        // Fallback to per-item
-        for (const id of contentIds) {
-          try {
-            await get().loadContentStats(id, contentType, options);
-          } catch {}
-        }
+            merged[id] = {
+              contentId: id,
+              likes: hasActiveLike
+                ? (existing?.likes ?? stats.likes)
+                : stats.likes,
+              saves: hasActiveSave
+                ? (existing?.saves ?? stats.saves)
+                : stats.saves,
+              shares: stats.shares,
+              views: stats.views,
+              comments: stats.comments,
+              userInteractions: {
+                liked: hasActiveLike
+                  ? (existing?.userInteractions?.liked ?? false)
+                  : stats.userInteractions.liked,
+                saved: hasActiveSave
+                  ? (existing?.userInteractions?.saved ?? false)
+                  : stats.userInteractions.saved,
+                shared: stats.userInteractions.shared,
+                viewed: stats.userInteractions.viewed,
+              },
+              source: "server",
+              updatedAt: Date.now(),
+            } as ContentStats;
+          }
+          return { contentStats: merged };
+        });
       } catch (e) {
-        console.warn("Batch metadata failed; falling back per-item", e);
-        for (const id of contentIds) {
-          try {
-            await get().loadContentStats(id, contentType, options);
-          } catch {}
-        }
+        // Do not fan out into per-item metadata calls (N+1)
+        console.warn("⚠️ Batch metadata failed; keeping current state", e);
       }
+    },
+
+    seedContentStats: (items) => {
+      if (!Array.isArray(items) || items.length === 0) return;
+
+      set((state) => {
+        const next = { ...state.contentStats };
+        let changed = false;
+
+        for (const item of items) {
+          const id = String(item?.id || item?._id || "");
+          if (!id) continue;
+
+          // Never overwrite existing (optimistic/server/socket) state with feed data
+          if (state.contentStats[id]) continue;
+          if (
+            state.loadingInteraction[`${id}_like`] === true ||
+            state.loadingInteraction[`${id}_save`] === true
+          ) {
+            continue;
+          }
+
+          const toNum = (value: any, fallback = 0) => {
+            const n = Number(value);
+            return Number.isFinite(n) && n >= 0 ? n : fallback;
+          };
+
+          const likedValue =
+            item.userInteractions?.liked ?? item.hasLiked ?? item.liked;
+
+          next[id] = {
+            contentId: id,
+            likes: toNum(item.likeCount ?? item.likes ?? item.totalLikes, 0),
+            saves: toNum(item.saves ?? item.saved, 0),
+            shares: toNum(item.shares ?? item.shears, 0),
+            views: toNum(item.views ?? item.viewCount ?? item.totalViews, 0),
+            comments: toNum(
+              item.comments ?? item.comment ?? item.commentCount,
+              0
+            ),
+            userInteractions: {
+              liked: Boolean(likedValue ?? false),
+              saved: Boolean(
+                item.userInteractions?.saved ?? item.hasSaved ?? false
+              ),
+              shared: Boolean(
+                item.userInteractions?.shared ?? item.hasShared ?? false
+              ),
+              viewed: Boolean(
+                item.userInteractions?.viewed ?? item.hasViewed ?? false
+              ),
+            },
+            source: "feed",
+            updatedAt: Date.now(),
+          };
+          changed = true;
+        }
+
+        return changed ? { contentStats: next } : state;
+      });
+    },
+
+    applySocketLikeUpdate: (data, currentUserId) => {
+      const id = String(data?.contentId || "");
+      if (!id) return;
+
+      set((state) => {
+        const base: ContentStats =
+          state.contentStats[id] || {
+            contentId: id,
+            likes: 0,
+            saves: 0,
+            shares: 0,
+            views: 0,
+            comments: 0,
+            userInteractions: {
+              liked: false,
+              saved: false,
+              shared: false,
+              viewed: false,
+            },
+          };
+
+        const incomingCountRaw = data.likeCount ?? data.totalLikes;
+        const incomingCount = Number(incomingCountRaw);
+        const likes =
+          incomingCountRaw != null && Number.isFinite(incomingCount)
+            ? Math.max(0, incomingCount)
+            : base.likes;
+
+        // Counts are global; liked state only applies to the acting user
+        const isSelf = Boolean(
+          currentUserId &&
+            data.userId &&
+            String(data.userId) === String(currentUserId)
+        );
+        const incomingLiked =
+          typeof data.liked === "boolean" ? data.liked : data.userLiked;
+        const hasActiveLike = state.loadingInteraction[`${id}_like`] === true;
+        const liked =
+          isSelf && typeof incomingLiked === "boolean" && !hasActiveLike
+            ? incomingLiked
+            : base.userInteractions.liked;
+
+        return {
+          contentStats: {
+            ...state.contentStats,
+            [id]: {
+              ...base,
+              contentId: id,
+              likes,
+              userInteractions: { ...base.userInteractions, liked },
+              source: "socket",
+              updatedAt: Date.now(),
+            },
+          },
+        };
+      });
     },
 
     mutateStats: (contentId, fn) => {
@@ -832,15 +970,7 @@ export const useInteractionStore = create<InteractionState>()(
       try {
         await state.loadBatchContentStats(idsToRefresh, "media");
       } catch (error) {
-        console.warn("⚠️ Failed to refresh all stats after login, falling back to per-item:", error);
-        // Fallback to per-item refresh
-        for (const id of idsToRefresh) {
-          try {
-            await state.loadContentStats(id, "media");
-          } catch (itemError) {
-            console.warn(`⚠️ Failed to refresh stats for ${id}:`, itemError);
-          }
-        }
+        console.warn("⚠️ Failed to refresh all stats after login:", error);
       }
     },
 

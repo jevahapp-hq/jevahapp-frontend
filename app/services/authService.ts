@@ -1,6 +1,7 @@
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { Platform } from "react-native";
 import { getApiBaseUrl } from "../utils/api";
+import { authUtils } from "../utils/authUtils";
 
 class AuthService {
   private get baseURL(): string {
@@ -229,6 +230,7 @@ class AuthService {
 
       if (response.ok && data.token) {
         await AsyncStorage.setItem("token", data.token);
+        await authUtils.setLoginProvider("email");
         // console.log("💾 Token stored in AsyncStorage");
 
         // Also store user data if available

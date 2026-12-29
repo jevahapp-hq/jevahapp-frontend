@@ -57,6 +57,19 @@ export const transformApiResponseToMediaItem = (item: any): MediaItem | null => 
     likeCount: enrichedItem.likeCount || enrichedItem.totalLikes || enrichedItem.likes || 0,
     totalLikes: enrichedItem.totalLikes || enrichedItem.likeCount || enrichedItem.likes || 0,
     commentCount: enrichedItem.commentCount || enrichedItem.comments || 0,
+    hasLiked: Boolean(
+      enrichedItem.hasLiked ??
+        enrichedItem.liked ??
+        enrichedItem.userInteractions?.liked ??
+        false
+    ),
+    liked: Boolean(
+      enrichedItem.liked ??
+        enrichedItem.hasLiked ??
+        enrichedItem.userInteractions?.liked ??
+        false
+    ),
+    userInteractions: enrichedItem.userInteractions,
   };
   } catch (error) {
     // Log error but return null instead of crashing

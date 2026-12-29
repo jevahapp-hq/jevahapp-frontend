@@ -10,6 +10,7 @@ import React, {
 import {
     ActivityIndicator,
     Dimensions,
+    FlatList,
     Image,
     RefreshControl,
     ScrollView,
@@ -128,7 +129,6 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     contentStats,
     toggleLike,
     toggleSave,
-    loadContentStats,
     loadingInteraction,
   } = useInteractionStore();
 
@@ -168,7 +168,6 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
   const [socketManager, setSocketManager] = useState<SocketManager | null>(
     null
   );
-  const [realTimeCounts, setRealTimeCounts] = useState<Record<string, any>>({});
 
   // Video control state
   const videoRefs = useRef<Record<string, any>>({});
@@ -177,7 +176,7 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
   const [viewCounted, setViewCounted] = useState<Record<string, boolean>>({});
 
   // Scroll-based auto-play state
-  const scrollViewRef = useRef<ScrollView>(null);
+  const listRef = useRef<FlatList<MediaItem>>(null);
   const [currentlyVisibleVideo, setCurrentlyVisibleVideo] = useState<
     string | null
   >(null);
@@ -244,6 +243,18 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     return getMostRecentItem(allItems);
   }, [categorizedContent]);
 
+  // Split list for virtualized feed: header (most recent + first 8) + virtualized rest
+  const { firstFour, nextFour, rest } = useMemo(() => {
+    const remaining = (filteredMediaList || []).filter(
+      (item) => !mostRecentItem || item._id !== mostRecentItem._id
+    );
+    return {
+      firstFour: remaining.slice(0, 4),
+      nextFour: remaining.slice(4, 8),
+      rest: remaining.slice(8),
+    };
+  }, [filteredMediaList, mostRecentItem]);
+
   // Update refs when state changes
   useEffect(() => {
     playingAudioIdRef.current = playingAudioId;
@@ -305,32 +316,6 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
           authToken,
         });
 
-        const socket = (manager as any).socket;
-        if (socket) {
-          socket.on("content-reaction", (data: any) => {
-            console.log("📡 Real-time like update:", data);
-            setRealTimeCounts((prev) => ({
-              ...prev,
-              [data.contentId]: {
-                ...prev[data.contentId],
-                likes: data.totalLikes,
-                liked: data.liked,
-              },
-            }));
-          });
-
-          socket.on("content-comment", (data: any) => {
-            console.log("📡 Real-time comment update:", data);
-            setRealTimeCounts((prev) => ({
-              ...prev,
-              [data.contentId]: {
-                ...prev[data.contentId],
-                comments: data.totalComments,
-              },
-            }));
-          });
-        }
-
         try {
           await manager.connect();
           setSocketManager(manager);
@@ -356,34 +341,37 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
   }, []);
 
 
-  // Load content stats for all visible items so user-liked/bookmarked states persist
+  // Seed like state from feed payloads; batch only for items missing viewer state
   useEffect(() => {
     const loadStatsForVisibleContent = async () => {
       const items = filteredMediaList || [];
       if (items.length === 0) return;
 
-      // Prefer batch metadata when available
-      const ids = items.map((i) => i._id).filter(Boolean) as string[];
+      const store = useInteractionStore.getState();
+      store.seedContentStats(items as any);
+
+      const idsNeedingBatch = items
+        .filter((item: any) => {
+          const hasViewerState =
+            item?.hasLiked !== undefined ||
+            item?.liked !== undefined ||
+            item?.userInteractions?.liked !== undefined;
+          return !hasViewerState;
+        })
+        .map((i: any) => i?._id)
+        .filter(Boolean) as string[];
+
+      if (idsNeedingBatch.length === 0) return;
+
       try {
-        await useInteractionStore
-          .getState()
-          .loadBatchContentStats(ids, "media");
-      } catch (e) {
-        for (const item of items) {
-          const id = item?._id;
-          const type = item?.contentType as any;
-          if (!id) continue;
-          try {
-            await loadContentStats(id, type);
-          } catch (error) {
-            console.warn(`⚠️ Failed to load stats for ${type} ${id}:`, error);
-          }
-        }
+        await store.loadBatchContentStats(idsNeedingBatch, "media");
+      } catch (error) {
+        console.warn("⚠️ Failed to corroborate feed stats:", error);
       }
     };
 
     loadStatsForVisibleContent();
-  }, [filteredMediaList, loadContentStats]);
+  }, [filteredMediaList]);
 
   // Load persisted data
   useEffect(() => {
@@ -697,23 +685,14 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
    */
   const handleLike = useCallback(
     async (contentId: string, contentType: string) => {
-      // Send real-time update via socket if available (non-blocking, fire-and-forget)
-      // This is sent before the HTTP API call and won't block or affect optimistic updates
-      if (socketManager?.isConnected()) {
-        // Socket sendLike is now wrapped with try-catch internally and won't throw
-        // Even if it fails, HTTP API will handle the like properly
-        socketManager.sendLike(contentId, "media");
-      }
-      
       try {
-        // Store handles optimistic update immediately, then API call, then rollback on error
+        // Store handles optimistic update immediately, PUT/DELETE API call, then rollback on error
         await toggleLike(contentId, contentType);
       } catch (error) {
         console.error("❌ Like error:", error);
-        // Store automatically handles rollback on error - optimistic update is reverted
       }
     },
-    [socketManager, toggleLike]
+    [toggleLike]
   );
 
   const handleComment = useCallback(
@@ -1456,6 +1435,206 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
     }, [pauseAllAudio])
   );
 
+  // FlatList hooks must run unconditionally (before any early return) to satisfy Rules of Hooks
+  const listHeaderComponent = useMemo(
+    () => (
+      <>
+        {mostRecentItem && (
+          <View style={{ marginTop: UI_CONFIG.SPACING.LG }}>
+            <Text
+              style={{
+                fontSize: UI_CONFIG.TYPOGRAPHY.FONT_SIZES.LG,
+                fontWeight: "600",
+                color: UI_CONFIG.COLORS.TEXT_PRIMARY,
+                paddingHorizontal: UI_CONFIG.SPACING.MD,
+                marginBottom: UI_CONFIG.SPACING.MD,
+              }}
+            >
+              Most Recent
+            </Text>
+            {renderContentByType(mostRecentItem, 0)}
+          </View>
+        )}
+        <View style={{ marginTop: UI_CONFIG.SPACING.XL }}>
+          <Text
+            style={{
+              fontSize: UI_CONFIG.TYPOGRAPHY.FONT_SIZES.LG,
+              fontWeight: "600",
+              color: UI_CONFIG.COLORS.TEXT_PRIMARY,
+              paddingHorizontal: UI_CONFIG.SPACING.MD,
+              marginBottom: UI_CONFIG.SPACING.LG,
+            }}
+          >
+            {contentType === "ALL" ? "All Content" : `${contentType} Content`}{" "}
+            ({filteredMediaList.length} items)
+          </Text>
+          {firstFour.map((item, index) =>
+            renderContentByType(item, index)
+          )}
+          <View style={{ marginTop: UI_CONFIG.SPACING.XXL }} />
+          {nextFour.map((item, index) =>
+            renderContentByType(item, index + firstFour.length)
+          )}
+          {(contentType === "ALL" || contentType === "live") && (
+            <>
+              <View style={{ marginTop: UI_CONFIG.SPACING.XXL }} />
+              <View
+                style={{
+                  marginHorizontal: UI_CONFIG.SPACING.MD,
+                  paddingHorizontal: 16,
+                  paddingVertical: 32,
+                  backgroundColor: "#F9FAFB",
+                  borderRadius: 12,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderWidth: 1,
+                  borderColor: "#E5E7EB",
+                  borderStyle: "dashed",
+                  minHeight: 200,
+                }}
+              >
+                <View
+                  style={{
+                    width: 80,
+                    height: 80,
+                    borderRadius: 40,
+                    backgroundColor: "#256E63",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    marginBottom: 16,
+                    position: "relative",
+                  }}
+                >
+                  <Ionicons name="radio" size={40} color="#FFFFFF" />
+                  <View
+                    style={{
+                      position: "absolute",
+                      top: 8,
+                      right: 8,
+                      width: 16,
+                      height: 16,
+                      borderRadius: 8,
+                      backgroundColor: "#FFFFFF",
+                      borderWidth: 2,
+                      borderColor: "#256E63",
+                    }}
+                  />
+                </View>
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    marginBottom: 8,
+                    justifyContent: "center",
+                  }}
+                >
+                  <View
+                    style={{
+                      backgroundColor: "#256E63",
+                      paddingHorizontal: 12,
+                      paddingVertical: 4,
+                      borderRadius: 12,
+                      marginRight: 8,
+                      flexDirection: "row",
+                      alignItems: "center",
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 8,
+                        height: 8,
+                        borderRadius: 4,
+                        backgroundColor: "#FFFFFF",
+                        marginRight: 6,
+                      }}
+                    />
+                    <Text
+                      style={{
+                        fontSize: 12,
+                        fontWeight: "700",
+                        color: "#FFFFFF",
+                        fontFamily: "Rubik-Bold",
+                        letterSpacing: 0.5,
+                      }}
+                    >
+                      LIVE
+                    </Text>
+                  </View>
+                  <Text
+                    style={{
+                      fontSize: 18,
+                      fontWeight: "600",
+                      color: "#1D2939",
+                      textAlign: "center",
+                      fontFamily: "Rubik-SemiBold",
+                    }}
+                  >
+                    Coming Soon
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    fontSize: 14,
+                    color: "#6B7280",
+                    textAlign: "center",
+                    lineHeight: 20,
+                    paddingHorizontal: 16,
+                    fontFamily: "Rubik",
+                  }}
+                >
+                  We're working on bringing you live streaming content. Stay tuned for updates!
+                </Text>
+              </View>
+            </>
+          )}
+          <View style={{ marginTop: UI_CONFIG.SPACING.XXL }} />
+        </View>
+      </>
+    ),
+    [
+      mostRecentItem,
+      contentType,
+      filteredMediaList.length,
+      firstFour,
+      nextFour,
+      renderContentByType,
+    ]
+  );
+
+  const renderListItem = useCallback(
+    ({ item, index }: { item: MediaItem; index: number }) =>
+      renderContentByType(item, index + firstFour.length + nextFour.length),
+    [renderContentByType, firstFour.length, nextFour.length]
+  );
+
+  const keyExtractor = useCallback(
+    (item: MediaItem) => getContentKey(item),
+    []
+  );
+
+  const listFooterComponent = useMemo(
+    () =>
+      loading && hasContent ? (
+        <View
+          style={{ padding: UI_CONFIG.SPACING.LG, alignItems: "center" }}
+        >
+          <ActivityIndicator
+            size="small"
+            color={UI_CONFIG.COLORS.PRIMARY}
+          />
+          <Text
+            style={{
+              marginTop: UI_CONFIG.SPACING.SM,
+              color: UI_CONFIG.COLORS.TEXT_SECONDARY,
+            }}
+          >
+            Loading content...
+          </Text>
+        </View>
+      ) : null,
+    [loading, hasContent]
+  );
+
   // Loading state
   if (loading && !hasContent) {
     return (
@@ -1575,9 +1754,13 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
             duration={3000}
           />
         )}
-        <ScrollView
-          ref={scrollViewRef}
-          style={{ flex: 1 }}
+        <FlatList
+          ref={listRef}
+          data={rest}
+          renderItem={renderListItem}
+          keyExtractor={keyExtractor}
+          ListHeaderComponent={listHeaderComponent}
+          ListFooterComponent={listFooterComponent}
           refreshControl={
             <RefreshControl
               refreshing={refreshing}
@@ -1591,215 +1774,11 @@ export const AllContentTikTok: React.FC<AllContentTikTokProps> = ({
           onScrollEndDrag={handleScrollEnd}
           onMomentumScrollEnd={handleScrollEnd}
           scrollEventThrottle={8}
-        >
-          {/* Most Recent Section */}
-          {mostRecentItem && (
-            <View style={{ marginTop: UI_CONFIG.SPACING.LG }}>
-              <Text
-                style={{
-                  fontSize: UI_CONFIG.TYPOGRAPHY.FONT_SIZES.LG,
-                  fontWeight: "600",
-                  color: UI_CONFIG.COLORS.TEXT_PRIMARY,
-                  paddingHorizontal: UI_CONFIG.SPACING.MD,
-                  marginBottom: UI_CONFIG.SPACING.MD,
-                }}
-              >
-                Most Recent
-              </Text>
-              {renderContentByType(mostRecentItem, 0)}
-            </View>
-          )}
-
-          {/* All Content Section (split into first four, then Recommended Live, then rest) */}
-          <View style={{ marginTop: UI_CONFIG.SPACING.XL }}>
-            <Text
-              style={{
-                fontSize: UI_CONFIG.TYPOGRAPHY.FONT_SIZES.LG,
-                fontWeight: "600",
-                color: UI_CONFIG.COLORS.TEXT_PRIMARY,
-                paddingHorizontal: UI_CONFIG.SPACING.MD,
-                marginBottom: UI_CONFIG.SPACING.LG,
-              }}
-            >
-              {contentType === "ALL" ? "All Content" : `${contentType} Content`}{" "}
-              ({filteredMediaList.length} items)
-            </Text>
-
-            {/* First four big cards (excluding Most Recent if duplicated) */}
-            {(() => {
-              const remaining = (filteredMediaList || []).filter(
-                (item) => !mostRecentItem || item._id !== mostRecentItem._id
-              );
-              const firstFour = remaining.slice(0, 4);
-              const nextFour = remaining.slice(4, 8);
-              const rest = remaining.slice(8);
-              return (
-                <>
-                  {firstFour.map((item, index) =>
-                    renderContentByType(item, index)
-                  )}
-
-
-                  {/* Gap before next four cards */}
-                  <View style={{ marginTop: UI_CONFIG.SPACING.XXL }} />
-
-                  {/* Next four cards */}
-                  {nextFour.map((item, index) =>
-                    renderContentByType(item, index + firstFour.length)
-                  )}
-
-                  {/* Live Section - Coming Soon (after 7th content) */}
-                  {(contentType === "ALL" || contentType === "live") && (
-                    <>
-                      <View style={{ marginTop: UI_CONFIG.SPACING.XXL }} />
-                      <View
-                        style={{
-                          marginHorizontal: UI_CONFIG.SPACING.MD,
-                          paddingHorizontal: 16,
-                          paddingVertical: 32,
-                          backgroundColor: "#F9FAFB",
-                          borderRadius: 12,
-                          alignItems: "center",
-                          justifyContent: "center",
-                          borderWidth: 1,
-                          borderColor: "#E5E7EB",
-                          borderStyle: "dashed",
-                          minHeight: 200,
-                        }}
-                      >
-                        <View
-                          style={{
-                            width: 80,
-                            height: 80,
-                            borderRadius: 40,
-                            backgroundColor: "#256E63",
-                            alignItems: "center",
-                            justifyContent: "center",
-                            marginBottom: 16,
-                            position: "relative",
-                          }}
-                        >
-                          <Ionicons name="radio" size={40} color="#FFFFFF" />
-                          {/* Live indicator dot */}
-                          <View
-                            style={{
-                              position: "absolute",
-                              top: 8,
-                              right: 8,
-                              width: 16,
-                              height: 16,
-                              borderRadius: 8,
-                              backgroundColor: "#FFFFFF",
-                              borderWidth: 2,
-                              borderColor: "#256E63",
-                            }}
-                          />
-                        </View>
-                        <View
-                          style={{
-                            flexDirection: "row",
-                            alignItems: "center",
-                            marginBottom: 8,
-                            justifyContent: "center",
-                          }}
-                        >
-                          <View
-                            style={{
-                              backgroundColor: "#256E63",
-                              paddingHorizontal: 12,
-                              paddingVertical: 4,
-                              borderRadius: 12,
-                              marginRight: 8,
-                              flexDirection: "row",
-                              alignItems: "center",
-                            }}
-                          >
-                            <View
-                              style={{
-                                width: 8,
-                                height: 8,
-                                borderRadius: 4,
-                                backgroundColor: "#FFFFFF",
-                                marginRight: 6,
-                              }}
-                            />
-                            <Text
-                              style={{
-                                fontSize: 12,
-                                fontWeight: "700",
-                                color: "#FFFFFF",
-                                fontFamily: "Rubik-Bold",
-                                letterSpacing: 0.5,
-                              }}
-                            >
-                              LIVE
-                            </Text>
-                          </View>
-                          <Text
-                            style={{
-                              fontSize: 18,
-                              fontWeight: "600",
-                              color: "#1D2939",
-                              textAlign: "center",
-                              fontFamily: "Rubik-SemiBold",
-                            }}
-                          >
-                            Coming Soon
-                          </Text>
-                        </View>
-                        <Text
-                          style={{
-                            fontSize: 14,
-                            color: "#6B7280",
-                            textAlign: "center",
-                            lineHeight: 20,
-                            paddingHorizontal: 16,
-                            fontFamily: "Rubik",
-                          }}
-                        >
-                          We're working on bringing you live streaming content. Stay tuned for updates!
-                        </Text>
-                      </View>
-                    </>
-                  )}
-
-                  {/* Trending Contents temporarily removed */}
-
-                  {/* Gap before remaining content */}
-                  <View style={{ marginTop: UI_CONFIG.SPACING.XXL }} />
-
-                  {/* Render the rest of All Content */}
-                  {rest.map((item, index) =>
-                    renderContentByType(
-                      item,
-                      index + firstFour.length + nextFour.length
-                    )
-                  )}
-                </>
-              );
-            })()}
-          </View>
-
-          {/* Loading indicator for refresh */}
-          {loading && hasContent && (
-            <View
-              style={{ padding: UI_CONFIG.SPACING.LG, alignItems: "center" }}
-            >
-              <ActivityIndicator
-                size="small"
-                color={UI_CONFIG.COLORS.PRIMARY}
-              />
-              <Text
-                style={{
-                  marginTop: UI_CONFIG.SPACING.SM,
-                  color: UI_CONFIG.COLORS.TEXT_SECONDARY,
-                }}
-              >
-                Loading content...
-              </Text>
-            </View>
-          )}
-        </ScrollView>
+          removeClippedSubviews={true}
+          maxToRenderPerBatch={8}
+          windowSize={6}
+          initialNumToRender={6}
+        />
       </View>
     </ContentErrorBoundary>
   );

@@ -67,6 +67,10 @@ export default function AccountScreen() {
     setShowProfileModal(true);
   };
 
+  const handleDeleteAccountPress = () => {
+    router.push("/screens/DeleteAccountScreen");
+  };
+
   return (
     <>
       <SafeAreaView style={{ flex: 1, backgroundColor: "#FFFFFF" }}>
@@ -86,6 +90,7 @@ export default function AccountScreen() {
               getFullName={getFullName}
               onEdit={() => setIsEditOpen(true)}
               onLogout={optimizedLogoutHandler}
+              onDeleteAccount={handleDeleteAccountPress}
               onProfileUpdate={refreshUserProfile}
             />
 

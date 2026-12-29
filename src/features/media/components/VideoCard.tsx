@@ -710,6 +710,8 @@ export const VideoCard: React.FC<VideoCardProps> = ({
   const backendUserLiked =
     contentStats[contentId]?.userInteractions?.liked ??
     (video as any)?.hasLiked ??
+    (video as any)?.liked ??
+    video.userInteractions?.liked ??
     (video as any)?.userHasLiked ??
     userFavorites[key];
   const backendUserSaved =
@@ -719,21 +721,13 @@ export const VideoCard: React.FC<VideoCardProps> = ({
   const userLikeState = Boolean(backendUserLiked);
   const userSaveState = Boolean(backendUserSaved);
   const likeCount =
-    stats?.likes != null
-      ? Math.max(stats.likes, fallbackLikeCount)
-      : fallbackLikeCount;
+    stats?.likes != null ? stats.likes : fallbackLikeCount;
   const saveCount =
-    stats?.saves != null
-      ? Math.max(stats.saves, fallbackSaveCount)
-      : fallbackSaveCount;
+    stats?.saves != null ? stats.saves : fallbackSaveCount;
   const commentCount =
-    stats?.comments != null
-      ? Math.max(stats.comments, fallbackCommentCount)
-      : fallbackCommentCount;
+    stats?.comments != null ? stats.comments : fallbackCommentCount;
   const viewCount =
-    stats?.views != null
-      ? Math.max(stats.views, fallbackViewCount)
-      : fallbackViewCount;
+    stats?.views != null ? stats.views : fallbackViewCount;
   useHydrateContentStats(contentId, "media");
   const isLoadingStats = useLoadingStats(contentId);
 
@@ -998,8 +992,6 @@ export const VideoCard: React.FC<VideoCardProps> = ({
               contentType="media"
               contentId={contentId}
               onShare={() => onShare(modalKey, video)}
-              contentType="media"
-              contentId={contentId}
               useEnhancedComponents={false}
             />
           </View>

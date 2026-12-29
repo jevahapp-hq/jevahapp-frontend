@@ -429,10 +429,7 @@ export default function Reelsviewscroll() {
     } else {
       // Only use replace/push as fallback when canGoBack is not available
 
-      if (source === "VideoComponent") {
-        // Navigate back to VideoComponent
-        router.push("/categories/VideoComponent");
-      } else if (source === "SermonComponent") {
+      if (source === "SermonComponent") {
         // Navigate back to SermonComponent
         router.push("/categories/SermonComponent");
       } else if (source === "LiveComponent") {

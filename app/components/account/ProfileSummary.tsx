@@ -9,6 +9,7 @@ type ProfileSummaryProps = {
   getFullName: (user: any) => string;
   onEdit: () => void;
   onLogout: () => void;
+  onDeleteAccount: () => void;
   onProfileUpdate?: () => void; // Callback to refresh profile after update
 };
 
@@ -18,6 +19,7 @@ export default function ProfileSummary({
   getFullName,
   onEdit,
   onLogout,
+  onDeleteAccount,
   onProfileUpdate,
 }: ProfileSummaryProps) {
   const [avatarError, setAvatarError] = useState(false);
@@ -153,6 +155,17 @@ export default function ProfileSummary({
         >
           <Ionicons name="log-out-outline" size={16} color="#EF4444" />
           <Text className="text-[#EF4444] font-medium ml-2">Logout</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={onDeleteAccount}
+          className="flex-row items-center bg-white border border-red-200 px-4 py-2 rounded-lg mt-2"
+          activeOpacity={0.7}
+        >
+          <Ionicons name="trash-outline" size={16} color="#B91C1C" />
+          <Text className="text-[#B91C1C] font-medium ml-2">
+            Delete account
+          </Text>
         </TouchableOpacity>
       </View>
     </View>
