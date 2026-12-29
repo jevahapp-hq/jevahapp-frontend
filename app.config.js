@@ -10,13 +10,14 @@ export default {
     scheme: "jevahapp",
     userInterfaceStyle: "automatic",
     newArchEnabled: true,
+    owner: "bldlne",
     extra: {
       API_URL:
         process.env.EXPO_PUBLIC_API_URL ||
         "https://api.jevahapp.com",
       CLERK_KEY: process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY,
       eas: {
-        projectId: "9ccc6cfe-5736-477b-b6d6-801debb2a124",
+        projectId: "214e1ad5-a38e-4f00-89e9-d034797bc9c8",
       },
     },
     ios: {
@@ -47,6 +48,8 @@ export default {
         "INTERNET",
         "ACCESS_NETWORK_STATE",
       ],
+      // Network security config for API connectivity
+      networkSecurityConfig: "./android/network_security_config.xml",
       // Play Store specific configurations
       allowBackup: true,
       softwareKeyboardLayoutMode: "pan",

@@ -1,6 +1,6 @@
+import { Image, ImageProps, type ImageContentFit } from 'expo-image';
 import React, { useMemo, useState } from 'react';
 import { ActivityIndicator, StyleSheet, Text, View } from 'react-native';
-import { Image, ImageProps, type ImageContentFit } from 'expo-image';
 import { optimizeImageUrl } from '../../src/shared/utils/imageOptimizer';
 
 type LegacyResizeMode = 'cover' | 'contain' | 'stretch' | 'center' | 'repeat';
@@ -58,7 +58,7 @@ export const SafeImage: React.FC<SafeImageProps> = ({
     uri &&
     typeof uri === 'string' &&
     uri.trim().length > 0 &&
-    (uri.startsWith('http') || uri.startsWith('file://') || uri.startsWith('content://'));
+    (uri.startsWith('http') || uri.startsWith('//') || uri.startsWith('file://') || uri.startsWith('content://'));
 
   const extractedDimensions = useMemo(() => {
     if (containerWidth && containerHeight) {

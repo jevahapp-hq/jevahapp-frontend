@@ -1,11 +1,12 @@
 import { ClerkProvider } from "@clerk/clerk-expo";
 import {
-    Rubik_400Regular,
-    Rubik_600SemiBold,
-    Rubik_700Bold,
-    useFonts,
+  Rubik_400Regular,
+  Rubik_600SemiBold,
+  Rubik_700Bold,
+  useFonts,
 } from "@expo-google-fonts/rubik";
 import * as Sentry from "@sentry/react-native";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import Constants from "expo-constants";
 import { Slot, useRouter } from "expo-router";
 import * as SecureStore from "expo-secure-store";
@@ -14,11 +15,10 @@ import { useEffect, useState } from "react";
 import { Alert, BackHandler, InteractionManager, Platform, Text, View } from "react-native";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { fetchAllContentPublic } from "../src/shared/hooks/useMedia";
 import CommentModalV2 from "./components/CommentModalV2";
 import ErrorBoundary from "./components/ErrorBoundary";
-import FloatingAudioPlayer from "./components/FloatingAudioPlayer";
-import MiniAudioPlayer from "./components/MiniAudioPlayer";
+import FloatingAudioPlayer from "../src/shared/components/FloatingAudioPlayer";
 import ServerUnavailableModalWrapper from "./components/ServerUnavailableModalWrapper";
 import { CommentModalProvider } from "./context/CommentModalContext";
 import { NotificationProvider } from "./context/NotificationContext";
@@ -38,11 +38,12 @@ Sentry.init({
   // Adds more context data to events (IP address, cookies, user, etc.)
   // For more information, visit: https://docs.sentry.io/platforms/react-native/data-management/data-collected/
   sendDefaultPii: true,
-  tracesSampleRate: 1.0,
-  profilesSampleRate: 1.0,
+  // Perf: 1.0 = 100% sampling causes significant overhead; use 0.1 in prod
+  tracesSampleRate: __DEV__ ? 1.0 : 0.1,
+  profilesSampleRate: __DEV__ ? 1.0 : 0.1,
 
   // Configure Session Replay
-  replaysSessionSampleRate: 0.1,
+  replaysSessionSampleRate: __DEV__ ? 0.1 : 0.01,
   replaysOnErrorSampleRate: 1,
   integrations: [
     Sentry.mobileReplayIntegration(),
@@ -64,25 +65,25 @@ const publishableKey =
 
 // ✅ Clerk token cache
 const tokenCache = {
-    async getToken(key: string) {
-      try {
-        return await SecureStore.getItemAsync(key);
-      } catch (err) {
-        // console.error("Error getting token:", err);
-        return null;
-      }
-    },
-    async saveToken(key: string, value: string) {
-      try {
-        return await SecureStore.setItemAsync(key, value);
-      } catch (err) {
-        // console.error("Error saving token:", err);
-      }
-    },
+  async getToken(key: string) {
+    try {
+      return await SecureStore.getItemAsync(key);
+    } catch (err) {
+      // console.error("Error getting token:", err);
+      return null;
+    }
+  },
+  async saveToken(key: string, value: string) {
+    try {
+      return await SecureStore.setItemAsync(key, value);
+    } catch (err) {
+      // console.error("Error saving token:", err);
+    }
+  },
 };
 
 // Keep native splash visible until we're ready (fonts + critical init)
-SplashScreen.preventAutoHideAsync().catch(() => {});
+SplashScreen.preventAutoHideAsync().catch(() => { });
 
 // Create React Query client with cache settings matching backend (15 minutes)
 const queryClient = new QueryClient({
@@ -111,7 +112,7 @@ export default function RootLayout() {
     const originalError = console.error;
     console.error = (...args) => {
       const errorMessage = args[0]?.toString() || "";
-      
+
       // Suppress non-critical errors that don't affect functionality
       if (
         args[0]?.includes?.("clerk/telemetry") ||
@@ -205,14 +206,20 @@ export default function RootLayout() {
       (async () => {
         try {
           await loadDownloadedItems();
-        } catch {}
+        } catch { }
         try {
           await loadSavedItems();
-        } catch {}
+        } catch { }
         try {
           await PerformanceOptimizer.getInstance().preloadCriticalData();
-        } catch {}
-        warmupBackend().catch(() => {});
+        } catch { }
+        // Stagger requests to avoid 429 - warmup first, then prefetch after longer delay
+        await warmupBackend().catch(() => { });
+        await new Promise((r) => setTimeout(r, 2500));
+        queryClient.prefetchQuery({
+          queryKey: ["all-content", "ALL", 1, 50, false],
+          queryFn: () => fetchAllContentPublic("ALL"),
+        }).catch(() => { });
       })();
     });
 
@@ -221,8 +228,8 @@ export default function RootLayout() {
 
   // Hide splash when app is ready to show (fonts + critical init done)
   useEffect(() => {
-    if (error || (fontsLoaded && isInitialized)) {
-      SplashScreen.hideAsync().catch(() => {});
+    if ((fontsLoaded && isInitialized) || error) {
+      SplashScreen.hideAsync().catch(() => { });
     }
   }, [fontsLoaded, isInitialized, error]);
 
@@ -306,7 +313,6 @@ export default function RootLayout() {
                     <Slot />
                     <CommentModalV2 />
                     <FloatingAudioPlayer />
-                    <MiniAudioPlayer />
                     <ServerUnavailableModalWrapper />
                   </CommentModalProvider>
                 </NotificationProvider>

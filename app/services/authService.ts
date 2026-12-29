@@ -245,34 +245,46 @@ class AuthService {
           // console.log("💾 User data stored in AsyncStorage");
         }
 
-        // Refresh interaction stats after login to restore like/bookmark state (non-blocking)
-        // Don't await - let it run in background while user navigates
-        import("../store/useInteractionStore")
-          .then(({ useInteractionStore }) => {
-            useInteractionStore.getState().refreshAllStatsAfterLogin().catch(() => {
-              // Non-critical, continue silently
-            });
-          })
-          .catch(() => {
-            // Non-critical, continue with login
-          });
-
         // Preload content for all categories in background for instant navigation
         try {
           const { mediaApi } = await import("../../src/core/api/MediaApi");
           const { useContentCacheStore } = await import("../store/useContentCacheStore");
+          const { useInteractionStore } = await import("../store/useInteractionStore");
           
           // Preload content for all major categories (non-blocking)
           Promise.all([
-            mediaApi.getAllContentWithAuth().then((resp) => {
+            mediaApi.getAllContentWithAuth().then(async (resp) => {
               if (resp.success && Array.isArray(resp.media)) {
+                const items = resp.media as any[];
                 useContentCacheStore.getState().set("ALL:first", {
-                  items: resp.media as any,
+                  items,
                   page: 1,
                   limit: resp.limit || 10,
                   total: resp.total || 0,
                   fetchedAt: Date.now(),
                 });
+                // Hydrate liked/saved from feed response for instant UI (before batch stats)
+                const withInteractions = items
+                  .filter((i) => i._id && (i.hasLiked === true || i.hasBookmarked === true))
+                  .map((i) => ({ contentId: i._id, hasLiked: i.hasLiked, hasBookmarked: i.hasBookmarked }));
+                if (withInteractions.length > 0) {
+                  useInteractionStore.getState().hydrateUserInteractionsFromFeed(withInteractions);
+                }
+                useInteractionStore.getState().seedContentStats(items);
+                const idsNeedingBatch = items
+                  .filter(
+                    (item) =>
+                      item?._id &&
+                      item.hasLiked === undefined &&
+                      item.liked === undefined &&
+                      item.userInteractions?.liked === undefined
+                  )
+                  .map((item) => item._id) as string[];
+                if (idsNeedingBatch.length > 0) {
+                  try {
+                    await useInteractionStore.getState().loadBatchContentStats(idsNeedingBatch, "media");
+                  } catch {}
+                }
               }
             }).catch(() => {}),
             // Preload for different content types
@@ -320,11 +332,25 @@ class AuthService {
         data,
         status: response.status,
       };
-    } catch (error) {
-      // console.error("❌ Error in login:", error);
+    } catch (error: any) {
+      console.error("❌ Network error in login:", error);
+      console.error("   Error name:", error.name);
+      console.error("   Error message:", error.message);
+      console.error("   Error stack:", error.stack);
+      
+      // Provide more specific error message
+      let errorMessage = "Network error occurred";
+      if (error.message?.includes("Network request failed")) {
+        errorMessage = "Cannot connect to server. Please check your internet connection.";
+      } else if (error.message?.includes("SSL")) {
+        errorMessage = "Security certificate error. Please check your device date/time.";
+      } else if (error.message?.includes("timeout")) {
+        errorMessage = "Connection timed out. Server may be busy.";
+      }
+      
       return {
         success: false,
-        error: "Network error occurred",
+        error: errorMessage,
         status: 0,
       };
     }

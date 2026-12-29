@@ -3,7 +3,6 @@ import type { QueryClient } from "@tanstack/react-query";
 import * as SecureStore from "expo-secure-store";
 import SocketManager from "../services/SocketManager";
 import { useContentCacheStore } from "../store/useContentCacheStore";
-import { useCurrentPlayingAudioStore } from "../store/useCurrentPlayingAudioStore";
 import { useDownloadStore } from "../store/useDownloadStore";
 import { useGlobalAudioPlayerStore } from "../store/useGlobalAudioPlayerStore";
 import { useGlobalMediaStore } from "../store/useGlobalMediaStore";
@@ -285,9 +284,6 @@ export async function clearLocalAccountData(
     useGlobalVideoStore.getState().pauseAllVideosImperatively();
     useGlobalVideoStore.getState().pauseAllVideos();
   });
-  await runCleanup("clear current audio", () =>
-    useCurrentPlayingAudioStore.getState().clearCurrentAudio()
-  );
   await runCleanup("clear reels cache", () =>
     useReelsStore.getState().clearReelsData()
   );

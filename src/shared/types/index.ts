@@ -53,6 +53,7 @@ export interface MediaItem extends BaseEntity {
   likeCount?: number;
   totalLikes?: number;
   commentCount?: number;
+  /** Set from API when user is authenticated; keeps like state after login */
   hasLiked?: boolean;
   liked?: boolean;
   userInteractions?: {
@@ -61,22 +62,30 @@ export interface MediaItem extends BaseEntity {
     shared?: boolean;
     viewed?: boolean;
   };
+  hasBookmarked?: boolean;
+  hasViewed?: boolean;
+  hasShared?: boolean;
+  moderationStatus?: "approved" | "under_review" | "rejected";
+  playbackUrl?: string; // HLS or processed playback URL from backend
+  hlsUrl?: string; // Legacy HLS field
+  isHidden?: boolean;
+  category?: string[];
+  userId?: string;
 }
 
 // Content type definitions
-export type ContentType =
-  | "video"
-  | "videos"
-  | "audio"
-  | "music"
-  | "sermon"
-  | "image"
-  | "ebook"
-  | "books"
-  | "live"
-  | "teachings"
-  | "e-books"
-  | "hymns";
+export type ContentType = "video" | "audio" | "ebook" | "sermon" | "music"
+  | "hymns" | "live" | "videos" | "books" | "teachings" | "e-books" | "image";
+
+export interface UserInfo {
+  _id: string;
+  id?: string;
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  avatar?: string;
+  name?: string;
+}
 
 // Content filtering options
 export interface ContentFilter {
@@ -111,7 +120,7 @@ export interface VideoCardProps {
   onVideoTap: (key: string, video: MediaItem, index: number) => void;
   onTogglePlay: (key: string) => void;
   onToggleMute: (key: string) => void;
-  onFavorite: (key: string, item: MediaItem) => void;
+  onLike: (key: string, item: MediaItem) => void;
   onComment: (key: string, item: MediaItem) => void;
   onSave: (key: string, item: MediaItem) => void;
   onDownload: (item: MediaItem) => void;
@@ -127,6 +136,7 @@ export interface VideoCardProps {
   getUserAvatarFromContent: (item: MediaItem) => any;
   onLayout?: (event: any, key: string, type: "video" | "music", uri?: string) => void;
   isAutoPlayEnabled?: boolean;
+  shouldRenderPlayer?: boolean;
 }
 
 // Music/Audio-specific interfaces
@@ -194,7 +204,7 @@ export interface InteractionButtonsProps {
 
 // Comment interfaces - re-exported from comment.types for convenience
 export type {
-    Comment, CommentData, CommentIconProps
+  Comment, CommentData, CommentIconProps
 } from "./comment.types";
 
 // API response interfaces
@@ -406,6 +416,8 @@ export interface UseMediaOptions {
   contentType?: ContentType | "ALL";
   page?: number;
   limit?: number;
+  /** When true, fetches from authenticated endpoint so user's uploads appear in feed */
+  useAuth?: boolean;
 }
 
 export interface UseMediaReturn {
